@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { login, staffLogin, getStaffProfiles, StaffProfile } from '../services/auth.service';
+import { registerForPushNotifications } from '../services/push.service';
 import { useAuthStore } from '../store/auth.store';
 
 const AVATAR_COLORS = ['#e8b04b', '#4b9ee8', '#e84b7a', '#4be87a', '#a04be8', '#e8714b'];
@@ -62,7 +63,8 @@ export default function LoginScreen() {
       .finally(() => setLoadingProfiles(false));
   }, []);
 
-  function routeByRole(role: string) {
+  async function routeByRole(role: string) {
+    registerForPushNotifications(role);
     if (role === 'ADMIN' || role === 'MANAGER') router.replace('/role-select');
     else if (role === 'WAITER') router.replace('/(screens)/waiter');
     else if (role === 'CASHIER') router.replace('/(screens)/cashier');

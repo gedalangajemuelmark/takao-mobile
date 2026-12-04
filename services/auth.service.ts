@@ -33,6 +33,8 @@ export async function login(username: string, password: string): Promise<AuthUse
 }
 
 export async function logout(): Promise<void> {
+  const { unregisterPushNotifications } = await import('./push.service');
+  await unregisterPushNotifications();
   await SecureStore.deleteItemAsync('jwt_token');
 }
 
