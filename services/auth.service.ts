@@ -36,6 +36,30 @@ export async function logout(): Promise<void> {
   await SecureStore.deleteItemAsync('jwt_token');
 }
 
+export interface StaffProfile {
+  id: string;
+  name: string;
+  photo?: string | null;
+}
+
+export async function getStaffProfiles(): Promise<StaffProfile[]> {
+  const [waiters, kitchen] = await Promise.all([
+    api.get<StaffProfile[]>('/api/auth/waiter-profiles'),
+    api.get<StaffProfile[]>('/api/auth/kitchen-profiles'),
+  ]);
+  return [...waiters.data, ...kitchen.data];
+}
+
+export async function staffLogin(userId: string, pin: string): Promise<AuthUser> {
+  const response = await api.post('/api/auth/waiter-login', { userId, pin });
+  const token: string = response.data.token;
+  const payload = parseJwtPayload(token);
+  if (!payload) throw new Error('Invalid token received');
+  const role = payload.role as Role;
+  await SecureStore.setItemAsync('jwt_token', token);
+  return { username: payload.sub, role, token };
+}
+
 export async function getStoredUser(): Promise<AuthUser | null> {
   const token = await SecureStore.getItemAsync('jwt_token');
   if (!token) return null;
