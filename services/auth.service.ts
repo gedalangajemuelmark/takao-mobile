@@ -19,7 +19,7 @@ function parseJwtPayload(token: string): { sub: string; role: string } | null {
 }
 
 export async function login(username: string, password: string): Promise<AuthUser> {
-  const response = await api.post('/api/auth/authenticate', { username, password });
+  const response = await api.post('/api/auth/login', { email: username, password, rememberMe: false });
   const token: string = response.data.token;
 
   const payload = parseJwtPayload(token);
