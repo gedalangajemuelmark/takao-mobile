@@ -10,7 +10,7 @@ import { useAuthStore } from '../../../store/auth.store';
 import { logout } from '../../../services/auth.service';
 import { getDineInBills, getTakeawayBills, processPayment } from '../../../services/cashier.service';
 import { getTables, getFloorElements } from '../../../services/waiter.service';
-import { getActiveSessions, activateSession } from '../../../services/session.service';
+import { getActiveSessions, activateSession, closeSession } from '../../../services/session.service';
 import { useStompSubscription } from '../../../hooks/useStompSubscription';
 import { Bill, FloorElement, Order, PaymentResponse, RestaurantTable, TableSession } from '../../../types/api';
 
@@ -60,9 +60,11 @@ export default function CashierScreen() {
   const [payError, setPayError]     = useState('');
   const [receipt, setReceipt]       = useState<PaymentResponse | null>(null);
 
-  // Table activation
-  const [activating, setActivating] = useState(false);
-  const [activatedPin, setActivatedPin] = useState<string | null>(null);
+  // Table activation / close
+  const [activating, setActivating]         = useState(false);
+  const [activatedPin, setActivatedPin]     = useState<string | null>(null);
+  const [closingTable, setClosingTable]     = useState(false);
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
   const PANEL_H = SH * 0.76;
   const slideAnim = useRef(new Animated.Value(SH)).current;
@@ -120,6 +122,7 @@ export default function CashierScreen() {
     setSelectedBill(bill);
     resetPayFlow();
     setActivatedPin(null);
+    setShowCloseConfirm(false);
     setPanelOpen(true);
     if (!isTablet) {
       slideAnim.setValue(PANEL_H);
@@ -142,10 +145,12 @@ export default function CashierScreen() {
   function closePanel() {
     if (!isTablet) {
       Animated.timing(slideAnim, { toValue: PANEL_H, duration: 220, useNativeDriver: true }).start(() => {
-        setPanelOpen(false); setSelectedTable(null); setSelectedBill(null); setActivatedPin(null);
+        setPanelOpen(false); setSelectedTable(null); setSelectedBill(null);
+        setActivatedPin(null); setShowCloseConfirm(false);
       });
     } else {
-      setPanelOpen(false); setSelectedTable(null); setSelectedBill(null); setActivatedPin(null);
+      setPanelOpen(false); setSelectedTable(null); setSelectedBill(null);
+      setActivatedPin(null); setShowCloseConfirm(false);
     }
   }
 
@@ -170,6 +175,20 @@ export default function CashierScreen() {
       setActivatedPin(sess.activationCode ?? null);
     } catch {}
     setActivating(false);
+  }
+
+  // ── Close table ────────────────────────────────────────────────────────────
+  async function handleCloseTable() {
+    const sess = sessionForTable(selectedTable!);
+    if (!sess || closingTable) return;
+    setClosingTable(true);
+    try {
+      await closeSession(sess.id);
+      setActiveSessions((prev) => prev.filter((s) => s.id !== sess.id));
+      setShowCloseConfirm(false);
+      closePanel();
+    } catch {}
+    setClosingTable(false);
   }
 
   // ── Payment logic ──────────────────────────────────────────────────────────
@@ -211,6 +230,8 @@ export default function CashierScreen() {
       setPayStep('receipt');
       if (selectedBill.sessionId) {
         setDineInBills((prev) => prev.filter((b) => b.sessionId !== selectedBill.sessionId));
+        // Backend closes the session on payment — sync local state
+        setActiveSessions((prev) => prev.filter((s) => s.id !== selectedBill.sessionId));
       } else {
         setTakeawayBills((prev) => prev.filter((b) => b.takeawayOrderId !== selectedBill.takeawayOrderId));
       }
@@ -348,9 +369,33 @@ export default function CashierScreen() {
             </View>
           )}
 
-          {/* No bill — ordering table */}
+          {/* No bill — ordering table or after payment */}
           {!selectedBill && tableState === 'ordering' && (
-            <Text style={s.panelEmpty}>Session is open — no bill yet</Text>
+            <View style={{ gap: 12, marginTop: 8 }}>
+              <Text style={s.panelEmpty}>Session is open — no bill yet</Text>
+              {!showCloseConfirm ? (
+                <TouchableOpacity style={s.closeTableBtn} onPress={() => setShowCloseConfirm(true)}>
+                  <Text style={s.closeTableBtnText}>Close Table</Text>
+                </TouchableOpacity>
+              ) : (
+                <View style={s.confirmBox}>
+                  <Text style={s.confirmText}>Close this table? All pending orders will be cancelled.</Text>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity style={[s.confirmBtn]} onPress={() => setShowCloseConfirm(false)}>
+                      <Text style={s.confirmBtnText}>Cancel</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[s.confirmBtn, s.confirmBtnRed, closingTable && { opacity: 0.6 }]}
+                      onPress={handleCloseTable}
+                      disabled={closingTable}>
+                      {closingTable
+                        ? <ActivityIndicator color="#ff453a" size="small" />
+                        : <Text style={[s.confirmBtnText, { color: '#ff453a' }]}>Confirm</Text>}
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+            </View>
           )}
 
           {/* Bill items */}
@@ -731,6 +776,24 @@ const s = StyleSheet.create({
   },
   pinLabel: { color: '#888', fontSize: 12 },
   pinCode: { color: '#30d158', fontSize: 32, fontWeight: '800', letterSpacing: 6 },
+
+  // Close table
+  closeTableBtn: {
+    backgroundColor: '#1a0a0a', borderRadius: 10, paddingVertical: 13, alignItems: 'center',
+    borderWidth: 1, borderColor: '#ff453a',
+  },
+  closeTableBtnText: { color: '#ff453a', fontWeight: '700', fontSize: 14 },
+  confirmBox: {
+    backgroundColor: '#1a0a0a', borderRadius: 12, padding: 14, gap: 10,
+    borderWidth: 1, borderColor: '#3a1515',
+  },
+  confirmText: { color: '#ff8580', fontSize: 13, textAlign: 'center' },
+  confirmBtn: {
+    flex: 1, backgroundColor: '#252528', borderRadius: 8, paddingVertical: 12,
+    alignItems: 'center', borderWidth: 1, borderColor: '#3a3a3c',
+  },
+  confirmBtnRed: { backgroundColor: '#1a0a0a', borderColor: '#ff453a' },
+  confirmBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
 
   // Empty state
   emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center' },
