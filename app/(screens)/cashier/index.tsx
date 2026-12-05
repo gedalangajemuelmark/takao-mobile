@@ -10,18 +10,21 @@ import { useAuthStore } from '../../../store/auth.store';
 import { logout } from '../../../services/auth.service';
 import { getDineInBills, getTakeawayBills, processPayment } from '../../../services/cashier.service';
 import { getTables, getFloorElements } from '../../../services/waiter.service';
+import { getActiveSessions, activateSession } from '../../../services/session.service';
 import { useStompSubscription } from '../../../hooks/useStompSubscription';
-import { Bill, FloorElement, Order, RestaurantTable } from '../../../types/api';
+import { Bill, FloorElement, Order, PaymentResponse, RestaurantTable, TableSession } from '../../../types/api';
 
-type MainTab = 'floor' | 'takeaway';
+type MainTab   = 'floor' | 'takeaway';
 type PayMethod = 'CASH' | 'CARD' | 'MIXED';
+type DiscountType = 'NONE' | 'FLAT' | 'PERCENT';
+type PayStep   = 'bill' | 'pay' | 'receipt';
 
-function tableColors(t: RestaurantTable, hasBill: boolean, selected: boolean) {
-  if (selected) return { bg: 'rgba(232,176,75,0.14)', border: '#e8b04b' };
-  if (hasBill)  return { bg: 'rgba(80,200,120,0.1)', border: '#50c878' };
-  if (t.status === 'OCCUPIED') return { bg: 'rgba(10,132,255,0.1)', border: '#0a84ff' };
-  if (t.status === 'RESERVED') return { bg: 'rgba(255,149,0,0.08)', border: '#ff9500' };
-  return { bg: '#1a1a1a', border: '#2c2c2e' };
+function tableColors(hasBill: boolean, hasSession: boolean, selected: boolean, reserved: boolean) {
+  if (selected)    return { bg: 'rgba(232,176,75,0.22)',  border: '#e8b04b' };
+  if (hasBill)     return { bg: 'rgba(80,200,120,0.18)',  border: '#50c878' };
+  if (hasSession)  return { bg: 'rgba(10,132,255,0.15)',  border: '#0a84ff' };
+  if (reserved)    return { bg: 'rgba(255,149,0,0.14)',   border: '#ff9500' };
+  return { bg: '#1c2030', border: '#40485e' };
 }
 
 export default function CashierScreen() {
@@ -33,38 +36,48 @@ export default function CashierScreen() {
   const canGoBack = user?.role === 'ADMIN' || user?.role === 'MANAGER';
 
   // Floor
-  const [tables, setTables] = useState<RestaurantTable[]>([]);
-  const [elements, setElements] = useState<FloorElement[]>([]);
-  const [dineInBills, setDineInBills] = useState<Bill[]>([]);
+  const [tables, setTables]               = useState<RestaurantTable[]>([]);
+  const [elements, setElements]           = useState<FloorElement[]>([]);
+  const [dineInBills, setDineInBills]     = useState<Bill[]>([]);
   const [takeawayBills, setTakeawayBills] = useState<Bill[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
+  const [activeSessions, setActiveSessions] = useState<TableSession[]>([]);
+  const [loading, setLoading]             = useState(true);
+  const [canvasSize, setCanvasSize]       = useState({ w: 0, h: 0 });
 
   // Selection
-  const [mainTab, setMainTab] = useState<MainTab>('floor');
+  const [mainTab, setMainTab]           = useState<MainTab>('floor');
   const [selectedTable, setSelectedTable] = useState<RestaurantTable | null>(null);
   const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const [panelOpen, setPanelOpen]       = useState(false);
 
-  // Payment
-  const [method, setMethod] = useState<PayMethod>('CASH');
-  const [cashInput, setCashInput] = useState('');
-  const [paying, setPaying] = useState(false);
-  const [payError, setPayError] = useState('');
+  // Payment state machine
+  const [payStep, setPayStep]       = useState<PayStep>('bill');
+  const [discountType, setDiscountType] = useState<DiscountType>('NONE');
+  const [discountValue, setDiscountValue] = useState('');
+  const [method, setMethod]         = useState<PayMethod>('CASH');
+  const [cashInput, setCashInput]   = useState('');
+  const [paying, setPaying]         = useState(false);
+  const [payError, setPayError]     = useState('');
+  const [receipt, setReceipt]       = useState<PaymentResponse | null>(null);
 
-  const PANEL_H = SH * 0.72;
+  // Table activation
+  const [activating, setActivating] = useState(false);
+  const [activatedPin, setActivatedPin] = useState<string | null>(null);
+
+  const PANEL_H = SH * 0.76;
   const slideAnim = useRef(new Animated.Value(SH)).current;
 
   async function fetchAll() {
     setLoading(true);
     try {
-      const [t, el, di, ta] = await Promise.all([
-        getTables(), getFloorElements(), getDineInBills(), getTakeawayBills(),
+      const [t, el, di, ta, sessions] = await Promise.all([
+        getTables(), getFloorElements(), getDineInBills(), getTakeawayBills(), getActiveSessions(),
       ]);
       setTables(t.filter((x) => x.active));
       setElements(el);
       setDineInBills(di.filter((b) => !b.paid));
       setTakeawayBills(ta.filter((b) => !b.paid));
+      setActiveSessions(sessions);
     } finally {
       setLoading(false);
     }
@@ -75,10 +88,17 @@ export default function CashierScreen() {
   const handleTakeawayWs = useCallback((_o: Order) => {
     getTakeawayBills().then((data) => setTakeawayBills(data.filter((b) => !b.paid)));
   }, []);
-
   useStompSubscription('/topic/takeaway/orders', handleTakeawayWs);
 
-  // ── Floor canvas positioning ──────────────────────────────────────────────
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  function billForTable(table: RestaurantTable): Bill | null {
+    return dineInBills.find((b) => b.tableLabel === table.label) ?? null;
+  }
+
+  function sessionForTable(table: RestaurantTable): TableSession | null {
+    return activeSessions.find((s) => s.tableId === table.id) ?? null;
+  }
+
   function tPos(t: RestaurantTable) {
     const { w: cw, h: ch } = canvasSize;
     if (!cw || !ch) return null;
@@ -93,17 +113,13 @@ export default function CashierScreen() {
     return { left: (e.posX / 100) * cw - ew / 2, top: (e.posY / 100) * ch - eh / 2, width: ew, height: eh };
   }
 
-  function billForTable(table: RestaurantTable): Bill | null {
-    return dineInBills.find((b) => b.tableLabel === table.label) ?? null;
-  }
-
+  // ── Panel open / close ─────────────────────────────────────────────────────
   function openTablePanel(table: RestaurantTable) {
     const bill = billForTable(table);
     setSelectedTable(table);
     setSelectedBill(bill);
-    setMethod('CASH');
-    setCashInput('');
-    setPayError('');
+    resetPayFlow();
+    setActivatedPin(null);
     setPanelOpen(true);
     if (!isTablet) {
       slideAnim.setValue(PANEL_H);
@@ -114,9 +130,8 @@ export default function CashierScreen() {
   function openTakeawayPanel(bill: Bill) {
     setSelectedTable(null);
     setSelectedBill(bill);
-    setMethod('CASH');
-    setCashInput('');
-    setPayError('');
+    resetPayFlow();
+    setActivatedPin(null);
     setPanelOpen(true);
     if (!isTablet) {
       slideAnim.setValue(PANEL_H);
@@ -127,25 +142,54 @@ export default function CashierScreen() {
   function closePanel() {
     if (!isTablet) {
       Animated.timing(slideAnim, { toValue: PANEL_H, duration: 220, useNativeDriver: true }).start(() => {
-        setPanelOpen(false); setSelectedTable(null); setSelectedBill(null);
+        setPanelOpen(false); setSelectedTable(null); setSelectedBill(null); setActivatedPin(null);
       });
     } else {
-      setPanelOpen(false); setSelectedTable(null); setSelectedBill(null);
+      setPanelOpen(false); setSelectedTable(null); setSelectedBill(null); setActivatedPin(null);
     }
   }
 
-  // ── Payment logic ─────────────────────────────────────────────────────────
-  const subtotal = selectedBill?.subtotal ?? 0;
-  const cashNum = parseFloat(cashInput) || 0;
-  const change  = method === 'CASH' ? cashNum - subtotal : 0;
-  const cardAmount = method === 'MIXED' ? Math.max(0, subtotal - cashNum) : method === 'CARD' ? subtotal : 0;
-  const cashAmount = method === 'CASH' ? cashNum : method === 'MIXED' ? cashNum : 0;
+  function resetPayFlow() {
+    setPayStep('bill');
+    setDiscountType('NONE');
+    setDiscountValue('');
+    setMethod('CASH');
+    setCashInput('');
+    setPaying(false);
+    setPayError('');
+    setReceipt(null);
+  }
 
-  function canPay() {
+  // ── Activate table ─────────────────────────────────────────────────────────
+  async function handleActivate(table: RestaurantTable) {
+    if (activating) return;
+    setActivating(true);
+    try {
+      const sess = await activateSession(table.id, null);
+      setActiveSessions((prev) => [...prev, sess]);
+      setActivatedPin(sess.activationCode ?? null);
+    } catch {}
+    setActivating(false);
+  }
+
+  // ── Payment logic ──────────────────────────────────────────────────────────
+  const subtotal     = selectedBill?.subtotal ?? 0;
+  const discountNum  = parseFloat(discountValue) || 0;
+  const discountAmt  = discountType === 'FLAT'    ? Math.min(discountNum, subtotal)
+                     : discountType === 'PERCENT' ? subtotal * discountNum / 100
+                     : 0;
+  const finalTotal   = Math.max(0, subtotal - discountAmt);
+  const cashNum      = parseFloat(cashInput) || 0;
+  const change       = method === 'CASH' ? Math.max(0, cashNum - finalTotal) : 0;
+  const cardAmount   = method === 'MIXED' ? Math.max(0, finalTotal - cashNum)
+                     : method === 'CARD'  ? finalTotal : 0;
+  const cashAmount   = method === 'MIXED' || method === 'CASH' ? cashNum : 0;
+
+  function canPay(): boolean {
     if (!selectedBill) return false;
-    if (method === 'CASH') return cashNum >= subtotal;
-    if (method === 'CARD') return true;
-    if (method === 'MIXED') return cashNum > 0 && cashNum < subtotal;
+    if (method === 'CASH')  return cashNum >= finalTotal;
+    if (method === 'CARD')  return true;
+    if (method === 'MIXED') return cashNum > 0 && cashNum < finalTotal;
     return false;
   }
 
@@ -153,19 +197,23 @@ export default function CashierScreen() {
     if (!selectedBill || paying) return;
     setPaying(true); setPayError('');
     try {
-      await processPayment({
-        sessionId: selectedBill.sessionId ?? null,
+      const res = await processPayment({
+        sessionId:       selectedBill.sessionId ?? null,
         takeawayOrderId: selectedBill.takeawayOrderId ?? null,
-        method, subtotal,
-        cashAmount: method !== 'CARD' ? cashAmount : null,
-        cardAmount: method !== 'CASH' ? cardAmount : null,
+        method,
+        subtotal,
+        discountType:  discountType !== 'NONE' ? discountType : null,
+        discountValue: discountType !== 'NONE' ? discountNum : null,
+        cashAmount:    method !== 'CARD' ? cashAmount : null,
+        cardAmount:    method !== 'CASH' ? cardAmount : null,
       });
+      setReceipt(res);
+      setPayStep('receipt');
       if (selectedBill.sessionId) {
         setDineInBills((prev) => prev.filter((b) => b.sessionId !== selectedBill.sessionId));
       } else {
         setTakeawayBills((prev) => prev.filter((b) => b.takeawayOrderId !== selectedBill.takeawayOrderId));
       }
-      closePanel();
     } catch {
       setPayError('Payment failed. Please try again.');
     } finally {
@@ -177,7 +225,7 @@ export default function CashierScreen() {
     await logout(); setUser(null); router.replace('/login');
   }
 
-  // ── Floor canvas ──────────────────────────────────────────────────────────
+  // ── Floor canvas ───────────────────────────────────────────────────────────
   const floorCanvas = (
     <View style={s.canvas}
       onLayout={(e) => setCanvasSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
@@ -192,38 +240,47 @@ export default function CashierScreen() {
       })}
       {tables.map((t) => {
         const p = tPos(t); if (!p) return null;
-        const bill = billForTable(t);
-        const inactive = t.status === 'AVAILABLE';
+        const bill       = billForTable(t);
+        const hasSession = !!sessionForTable(t);
         const isSelected = selectedTable?.id === t.id;
-        const { bg, border } = tableColors(t, !!bill, isSelected);
+        const { bg, border } = tableColors(!!bill, hasSession, isSelected, t.status === 'RESERVED');
         return (
           <TouchableOpacity key={t.id} activeOpacity={0.75}
             style={[s.floorTable, p, {
               backgroundColor: bg, borderColor: border,
               borderRadius: t.shape === 'ROUND' ? 999 : 6,
-              opacity: inactive ? 0.3 : 1,
             }]}
             onPress={() => openTablePanel(t)}>
-            <Text style={s.floorTableLabel}>{t.label}</Text>
-            {!!bill && <Text style={s.floorTableBillDot}>₱</Text>}
+            <Text style={[s.floorTableLabel, { color: bill ? '#50c878' : hasSession ? '#5aacff' : '#90a0c0' }]}
+              numberOfLines={1}>{t.label}</Text>
+            {!!bill && <Text style={s.floorBillDot}>₱</Text>}
           </TouchableOpacity>
         );
       })}
     </View>
   );
 
-  // ── Payment panel content ─────────────────────────────────────────────────
+  // ── Payment panel ──────────────────────────────────────────────────────────
+  const tableState = selectedTable
+    ? (billForTable(selectedTable) ? 'has-bill' : sessionForTable(selectedTable) ? 'ordering' : 'available')
+    : null;
+
   const paymentPanel = (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* Panel header */}
       <View style={s.panelHeader}>
-        <View>
+        <View style={{ flex: 1 }}>
           <Text style={s.panelTitle}>
             {selectedBill?.tableLabel
               ? `Table ${selectedBill.tableLabel}`
-              : selectedBill?.customerName ?? 'Bill'}
+              : selectedBill?.customerName ?? selectedTable?.label ?? 'Bill'}
           </Text>
           <Text style={s.panelSubtitle}>
-            {selectedTable ? selectedTable.status : (selectedBill?.takeawayOrderId ? 'Takeaway' : '')}
+            {selectedTable
+              ? (tableState === 'has-bill' ? 'Has Bill'
+                : tableState === 'ordering' ? 'Open Session'
+                : 'Available')
+              : selectedBill?.takeawayOrderId ? 'Takeaway' : ''}
           </Text>
         </View>
         <TouchableOpacity onPress={closePanel} hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}>
@@ -231,108 +288,213 @@ export default function CashierScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
-        {/* No bill state */}
-        {!selectedBill && (
-          <Text style={s.panelEmpty}>
-            {selectedTable?.status === 'OCCUPIED'
-              ? 'This table has no bill yet'
-              : 'No active bill for this table'}
-          </Text>
-        )}
+      {/* Receipt step */}
+      {payStep === 'receipt' && receipt ? (
+        <ScrollView contentContainerStyle={s.receiptContainer}>
+          <Text style={s.receiptCheck}>✓</Text>
+          <Text style={s.receiptTitle}>Payment Confirmed</Text>
+          <View style={s.receiptBox}>
+            <Text style={s.receiptNum}>Receipt #{receipt.receiptNumber}</Text>
+            {receipt.discountAmount > 0 && (
+              <View style={s.receiptRow}>
+                <Text style={s.receiptLabel}>Subtotal</Text>
+                <Text style={s.receiptVal}>₱{receipt.subtotal.toFixed(2)}</Text>
+              </View>
+            )}
+            {receipt.discountAmount > 0 && (
+              <View style={s.receiptRow}>
+                <Text style={s.receiptLabel}>Discount</Text>
+                <Text style={[s.receiptVal, { color: '#ff453a' }]}>−₱{receipt.discountAmount.toFixed(2)}</Text>
+              </View>
+            )}
+            <View style={s.receiptRow}>
+              <Text style={[s.receiptLabel, { color: '#fff' }]}>Total Paid</Text>
+              <Text style={[s.receiptVal, s.receiptValBig]}>₱{receipt.total.toFixed(2)}</Text>
+            </View>
+            {(receipt.changeAmount ?? 0) > 0 && (
+              <View style={s.receiptRow}>
+                <Text style={s.receiptLabel}>Change</Text>
+                <Text style={[s.receiptVal, { color: '#30d158', fontWeight: '700' }]}>
+                  ₱{receipt.changeAmount!.toFixed(2)}
+                </Text>
+              </View>
+            )}
+          </View>
+          <TouchableOpacity style={s.payBtn} onPress={() => { resetPayFlow(); closePanel(); }}>
+            <Text style={s.payBtnText}>Done</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      ) : (
+        <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
 
-        {/* Bill items */}
-        {selectedBill && (
-          <>
-            {selectedBill.orders.map((order) => (
-              <View key={order.id} style={s.orderCard}>
-                <View style={s.orderCardTop}>
-                  <Text style={s.orderCardId}>Order #{order.id}</Text>
-                  <Text style={s.orderCardTotal}>₱{order.total.toFixed(2)}</Text>
+          {/* No bill — available table */}
+          {!selectedBill && tableState === 'available' && (
+            <View style={{ gap: 12 }}>
+              <Text style={s.panelEmpty}>No active session for this table</Text>
+              <TouchableOpacity
+                style={[s.payBtn, activating && { opacity: 0.6 }]}
+                onPress={() => selectedTable && handleActivate(selectedTable)}
+                disabled={activating}>
+                {activating
+                  ? <ActivityIndicator color="#111" />
+                  : <Text style={s.payBtnText}>Activate Table</Text>}
+              </TouchableOpacity>
+              {activatedPin && (
+                <View style={s.pinBox}>
+                  <Text style={s.pinLabel}>Activation PIN</Text>
+                  <Text style={s.pinCode}>{activatedPin}</Text>
                 </View>
-                {order.items.map((item) => (
-                  <View key={item.id} style={s.itemRow}>
-                    <Text style={s.itemName} numberOfLines={1}>
-                      {item.quantity}× {item.name}{item.variationName ? ` (${item.variationName})` : ''}
-                    </Text>
-                    <Text style={s.itemPrice}>₱{(item.price * item.quantity).toFixed(2)}</Text>
-                  </View>
-                ))}
-              </View>
-            ))}
-
-            {/* Totals */}
-            <View style={s.totalRow}>
-              <Text style={s.totalLabel}>Subtotal</Text>
-              <Text style={s.totalAmount}>₱{subtotal.toFixed(2)}</Text>
+              )}
             </View>
+          )}
 
-            {/* Method buttons */}
-            <View style={s.methodRow}>
-              {(['CASH', 'CARD', 'MIXED'] as PayMethod[]).map((m) => (
-                <TouchableOpacity key={m}
-                  style={[s.methodBtn, method === m && s.methodBtnActive]}
-                  onPress={() => { setMethod(m); setCashInput(''); setPayError(''); }}>
-                  <Text style={[s.methodBtnText, method === m && s.methodBtnTextActive]}>{m}</Text>
-                </TouchableOpacity>
+          {/* No bill — ordering table */}
+          {!selectedBill && tableState === 'ordering' && (
+            <Text style={s.panelEmpty}>Session is open — no bill yet</Text>
+          )}
+
+          {/* Bill items */}
+          {selectedBill && (
+            <>
+              {selectedBill.orders.map((order) => (
+                <View key={order.id} style={s.orderCard}>
+                  <View style={s.orderCardTop}>
+                    <Text style={s.orderCardId}>Order #{order.id}</Text>
+                    <Text style={s.orderCardTotal}>₱{order.total.toFixed(2)}</Text>
+                  </View>
+                  {order.items.map((item) => (
+                    <View key={item.id} style={s.itemRow}>
+                      <Text style={s.itemName} numberOfLines={1}>
+                        {item.quantity}× {item.name}{item.variationName ? ` (${item.variationName})` : ''}
+                      </Text>
+                      <Text style={s.itemPrice}>₱{(item.price * item.quantity).toFixed(2)}</Text>
+                    </View>
+                  ))}
+                </View>
               ))}
-            </View>
 
-            {/* Cash / Mixed input */}
-            {(method === 'CASH' || method === 'MIXED') && (
-              <View style={{ gap: 6 }}>
-                <Text style={s.inputLabel}>{method === 'MIXED' ? 'Cash Amount' : 'Cash Received'}</Text>
-                <TextInput style={s.cashInput} value={cashInput} onChangeText={setCashInput}
-                  keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#444" />
-                {method === 'CASH' && cashNum >= subtotal && (
-                  <View style={s.changeRow}>
-                    <Text style={s.changeLabel}>Change</Text>
-                    <Text style={s.changeAmt}>₱{change.toFixed(2)}</Text>
-                  </View>
-                )}
-                {method === 'MIXED' && cashNum > 0 && cashNum < subtotal && (
-                  <View style={s.changeRow}>
-                    <Text style={s.changeLabel}>Card charge</Text>
-                    <Text style={s.changeAmt}>₱{cardAmount.toFixed(2)}</Text>
-                  </View>
+              {/* Subtotal */}
+              <View style={s.totalRow}>
+                <Text style={s.totalLabel}>Subtotal</Text>
+                <Text style={s.totalAmount}>₱{subtotal.toFixed(2)}</Text>
+              </View>
+
+              {/* Discount section */}
+              <View style={{ gap: 8 }}>
+                <Text style={s.sectionLabel}>Discount</Text>
+                <View style={s.discountRow}>
+                  {(['NONE', 'FLAT', 'PERCENT'] as DiscountType[]).map((dt) => (
+                    <TouchableOpacity key={dt}
+                      style={[s.discBtn, discountType === dt && s.discBtnActive]}
+                      onPress={() => { setDiscountType(dt); setDiscountValue(''); }}>
+                      <Text style={[s.discBtnText, discountType === dt && s.discBtnTextActive]}>
+                        {dt === 'NONE' ? 'None' : dt === 'FLAT' ? '₱ Off' : '% Off'}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                {discountType !== 'NONE' && (
+                  <TextInput style={s.cashInput} value={discountValue} onChangeText={setDiscountValue}
+                    keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#444" />
                 )}
               </View>
-            )}
 
-            {method === 'CARD' && (
-              <View style={s.cardInfo}>
-                <Text style={s.cardInfoText}>Charge ₱{subtotal.toFixed(2)} to card</Text>
-              </View>
-            )}
+              {/* Final total after discount */}
+              {discountAmt > 0 && (
+                <View style={{ gap: 4 }}>
+                  <View style={s.discountAppliedRow}>
+                    <Text style={s.totalLabel}>Discount</Text>
+                    <Text style={[s.totalLabel, { color: '#ff453a' }]}>−₱{discountAmt.toFixed(2)}</Text>
+                  </View>
+                  <View style={s.totalRow}>
+                    <Text style={[s.totalLabel, { color: '#fff', fontWeight: '700' }]}>Total</Text>
+                    <Text style={s.totalAmount}>₱{finalTotal.toFixed(2)}</Text>
+                  </View>
+                </View>
+              )}
 
-            {!!payError && <Text style={s.errorText}>{payError}</Text>}
+              {/* Go to payment */}
+              {payStep === 'bill' && (
+                <TouchableOpacity style={s.payBtn} onPress={() => setPayStep('pay')}>
+                  <Text style={s.payBtnText}>Proceed to Payment →</Text>
+                </TouchableOpacity>
+              )}
 
-            <TouchableOpacity style={[s.payBtn, !canPay() && s.payBtnDisabled]}
-              onPress={handlePay} disabled={!canPay() || paying}>
-              {paying
-                ? <ActivityIndicator color="#111" />
-                : <Text style={s.payBtnText}>Confirm Payment</Text>}
-            </TouchableOpacity>
-          </>
-        )}
-      </ScrollView>
+              {/* Payment step */}
+              {payStep === 'pay' && (
+                <>
+                  <View style={s.methodRow}>
+                    {(['CASH', 'CARD', 'MIXED'] as PayMethod[]).map((m) => (
+                      <TouchableOpacity key={m}
+                        style={[s.methodBtn, method === m && s.methodBtnActive]}
+                        onPress={() => { setMethod(m); setCashInput(''); setPayError(''); }}>
+                        <Text style={[s.methodBtnText, method === m && s.methodBtnTextActive]}>{m}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  {(method === 'CASH' || method === 'MIXED') && (
+                    <View style={{ gap: 6 }}>
+                      <Text style={s.inputLabel}>
+                        {method === 'MIXED' ? 'Cash Amount' : 'Cash Received'}
+                      </Text>
+                      <TextInput style={s.cashInput} value={cashInput} onChangeText={setCashInput}
+                        keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#444" />
+                      {method === 'CASH' && cashNum >= finalTotal && finalTotal > 0 && (
+                        <View style={s.changeRow}>
+                          <Text style={s.changeLabel}>Change</Text>
+                          <Text style={s.changeAmt}>₱{change.toFixed(2)}</Text>
+                        </View>
+                      )}
+                      {method === 'MIXED' && cashNum > 0 && cashNum < finalTotal && (
+                        <View style={s.changeRow}>
+                          <Text style={s.changeLabel}>Card charge</Text>
+                          <Text style={s.changeAmt}>₱{cardAmount.toFixed(2)}</Text>
+                        </View>
+                      )}
+                    </View>
+                  )}
+
+                  {method === 'CARD' && (
+                    <View style={s.cardInfo}>
+                      <Text style={s.cardInfoText}>Charge ₱{finalTotal.toFixed(2)} to card</Text>
+                    </View>
+                  )}
+
+                  {!!payError && <Text style={s.errorText}>{payError}</Text>}
+
+                  <TouchableOpacity
+                    style={[s.payBtn, !canPay() && s.payBtnDisabled]}
+                    onPress={handlePay}
+                    disabled={!canPay() || paying}>
+                    {paying
+                      ? <ActivityIndicator color="#111" />
+                      : <Text style={s.payBtnText}>Confirm Payment</Text>}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity style={s.backBtn} onPress={() => setPayStep('bill')}>
+                    <Text style={s.backBtnText}>← Edit Bill</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </>
+          )}
+        </ScrollView>
+      )}
     </KeyboardAvoidingView>
   );
 
-  // ── Main tabs content ─────────────────────────────────────────────────────
+  // ── Floor + takeaway views ─────────────────────────────────────────────────
   const floorView = (
     <View style={{ flex: 1, flexDirection: isTablet ? 'row' : 'column' }}>
       <View style={[s.leftPane, isTablet ? { flex: 0.58 } : { flex: 1 }]}>
         {floorCanvas}
-
-        {/* Floor legend */}
         <View style={s.legend}>
           <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: '#50c878' }]} /><Text style={s.legendText}>Has bill</Text></View>
           <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: '#0a84ff' }]} /><Text style={s.legendText}>Open tab</Text></View>
           <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: '#ff9500' }]} /><Text style={s.legendText}>Reserved</Text></View>
         </View>
       </View>
-
       {isTablet && (
         <View style={[s.rightPane, { flex: 0.42 }]}>
           {panelOpen ? paymentPanel : (
@@ -350,9 +512,7 @@ export default function CashierScreen() {
       {loading ? (
         <ActivityIndicator color="#e8b04b" size="large" style={{ marginTop: 48 }} />
       ) : takeawayBills.length === 0 ? (
-        <View style={s.emptyState}>
-          <Text style={s.emptyText}>No pending takeaway bills</Text>
-        </View>
+        <View style={s.emptyState}><Text style={s.emptyText}>No pending takeaway bills</Text></View>
       ) : (
         <ScrollView contentContainerStyle={{ padding: 14, gap: 10 }}>
           {takeawayBills.map((bill) => (
@@ -366,7 +526,7 @@ export default function CashierScreen() {
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={s.billAmount}>₱{bill.subtotal.toFixed(2)}</Text>
-                <Text style={s.billOpen}>Charge →</Text>
+                <Text style={s.billCharge}>Charge →</Text>
               </View>
             </TouchableOpacity>
           ))}
@@ -380,7 +540,9 @@ export default function CashierScreen() {
       {/* Header */}
       <View style={s.header}>
         {canGoBack
-          ? <TouchableOpacity onPress={() => router.replace('/role-select')}><Text style={s.back}>← Back</Text></TouchableOpacity>
+          ? <TouchableOpacity onPress={() => router.replace('/role-select')}>
+              <Text style={s.back}>← Back</Text>
+            </TouchableOpacity>
           : <View style={{ width: 48 }} />}
         <Text style={s.headerTitle}>Cashier</Text>
         <TouchableOpacity onPress={handleLogout}><Text style={s.logout}>Log Out</Text></TouchableOpacity>
@@ -388,16 +550,18 @@ export default function CashierScreen() {
 
       {/* Main tabs */}
       <View style={s.mainTabs}>
-        <TouchableOpacity style={[s.mainTab, mainTab === 'floor' && s.mainTabActive]} onPress={() => { setMainTab('floor'); closePanel(); }}>
+        <TouchableOpacity
+          style={[s.mainTab, mainTab === 'floor' && s.mainTabActive]}
+          onPress={() => { setMainTab('floor'); closePanel(); }}>
           <Text style={[s.mainTabText, mainTab === 'floor' && s.mainTabTextActive]}>
-            Floor
-            {dineInBills.length > 0 && <Text style={s.tabBadge}> {dineInBills.length}</Text>}
+            Floor{dineInBills.length > 0 ? ` (${dineInBills.length})` : ''}
           </Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[s.mainTab, mainTab === 'takeaway' && s.mainTabActive]} onPress={() => { setMainTab('takeaway'); closePanel(); }}>
+        <TouchableOpacity
+          style={[s.mainTab, mainTab === 'takeaway' && s.mainTabActive]}
+          onPress={() => { setMainTab('takeaway'); closePanel(); }}>
           <Text style={[s.mainTabText, mainTab === 'takeaway' && s.mainTabTextActive]}>
-            Takeaway
-            {takeawayBills.length > 0 && <Text style={s.tabBadge}> {takeawayBills.length}</Text>}
+            Takeaway{takeawayBills.length > 0 ? ` (${takeawayBills.length})` : ''}
           </Text>
         </TouchableOpacity>
       </View>
@@ -433,17 +597,23 @@ const s = StyleSheet.create({
   mainTabActive: { borderBottomWidth: 2, borderBottomColor: '#50c878' },
   mainTabText: { color: '#888', fontSize: 14, fontWeight: '600' },
   mainTabTextActive: { color: '#50c878' },
-  tabBadge: { color: '#ff9500', fontWeight: '800' },
 
   // Floor
   leftPane: { flexDirection: 'column', borderRightWidth: 1, borderRightColor: '#2c2c2e' },
   rightPane: { backgroundColor: '#1c1c1e' },
-  canvas: { flex: 1, backgroundColor: '#0d0d0d', overflow: 'hidden', position: 'relative' },
-  floorEl: { position: 'absolute', backgroundColor: '#252525', borderRadius: 4, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
-  floorElLabel: { color: '#555', fontSize: 9, textAlign: 'center' },
-  floorTable: { position: 'absolute', borderWidth: 1.5, justifyContent: 'center', alignItems: 'center' },
-  floorTableLabel: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  floorTableBillDot: { color: '#50c878', fontSize: 9, fontWeight: '800' },
+  canvas: { flex: 1, backgroundColor: '#0d0f18', overflow: 'hidden' },
+  floorEl: {
+    position: 'absolute', backgroundColor: '#20232e', borderRadius: 4,
+    justifyContent: 'center', alignItems: 'center', overflow: 'hidden',
+    borderWidth: 1, borderColor: '#2a2d3a',
+  },
+  floorElLabel: { color: '#4a5068', fontSize: 9, textAlign: 'center' },
+  floorTable: {
+    position: 'absolute', borderWidth: 2,
+    justifyContent: 'center', alignItems: 'center', gap: 2,
+  },
+  floorTableLabel: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  floorBillDot: { color: '#50c878', fontSize: 9, fontWeight: '800' },
 
   legend: {
     flexDirection: 'row', gap: 16, paddingHorizontal: 14, paddingVertical: 8,
@@ -453,17 +623,16 @@ const s = StyleSheet.create({
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { color: '#666', fontSize: 11 },
 
-  // Panes
   panelIdle: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   panelIdleText: { color: '#444', fontSize: 15 },
 
   // Bottom sheet
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.55)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.6)' },
   panel: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
-    backgroundColor: '#1c1c1e', borderTopLeftRadius: 16, borderTopRightRadius: 16,
+    backgroundColor: '#1c1c1e', borderTopLeftRadius: 18, borderTopRightRadius: 18,
     borderTopWidth: 1, borderTopColor: '#2c2c2e',
-    shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.3, shadowRadius: 12, elevation: 20,
+    shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.35, shadowRadius: 16, elevation: 24,
   },
 
   // Panel header
@@ -473,7 +642,7 @@ const s = StyleSheet.create({
   },
   panelTitle: { color: '#fff', fontSize: 17, fontWeight: '700' },
   panelSubtitle: { color: '#888', fontSize: 12, marginTop: 2 },
-  panelClose: { color: '#888', fontSize: 17 },
+  panelClose: { color: '#888', fontSize: 18 },
   panelEmpty: { color: '#555', fontSize: 14, textAlign: 'center', marginTop: 24 },
 
   // Bill items
@@ -498,7 +667,21 @@ const s = StyleSheet.create({
     paddingVertical: 10, paddingHorizontal: 2, borderTopWidth: 1, borderTopColor: '#2c2c2e',
   },
   totalLabel: { color: '#888', fontSize: 15 },
-  totalAmount: { color: '#fff', fontSize: 22, fontWeight: '700' },
+  totalAmount: { color: '#fff', fontSize: 24, fontWeight: '800' },
+
+  // Discount
+  sectionLabel: { color: '#888', fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
+  discountRow: { flexDirection: 'row', gap: 8 },
+  discBtn: {
+    flex: 1, paddingVertical: 9, borderRadius: 8, alignItems: 'center',
+    backgroundColor: '#1a1a1a', borderWidth: 1, borderColor: '#2c2c2e',
+  },
+  discBtnActive: { backgroundColor: '#1a1a2e', borderColor: '#4a9eff' },
+  discBtnText: { color: '#888', fontWeight: '700', fontSize: 13 },
+  discBtnTextActive: { color: '#4a9eff' },
+  discountAppliedRow: {
+    flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4, paddingHorizontal: 2,
+  },
 
   // Payment method
   methodRow: { flexDirection: 'row', gap: 8 },
@@ -507,7 +690,6 @@ const s = StyleSheet.create({
   methodBtnText: { color: '#888', fontWeight: '700', fontSize: 13 },
   methodBtnTextActive: { color: '#50c878' },
 
-  // Cash input
   inputLabel: { color: '#888', fontSize: 13 },
   cashInput: {
     backgroundColor: '#1a1a1a', borderRadius: 8, borderWidth: 1, borderColor: '#2c2c2e',
@@ -525,10 +707,36 @@ const s = StyleSheet.create({
   payBtn: { backgroundColor: '#50c878', borderRadius: 10, paddingVertical: 16, alignItems: 'center' },
   payBtnDisabled: { backgroundColor: '#1a3a1a', opacity: 0.5 },
   payBtnText: { color: '#111', fontWeight: '800', fontSize: 16 },
+  backBtn: { paddingVertical: 10, alignItems: 'center' },
+  backBtnText: { color: '#888', fontSize: 14 },
 
-  // Takeaway tab
+  // Receipt
+  receiptContainer: { padding: 24, alignItems: 'center', gap: 16 },
+  receiptCheck: { color: '#30d158', fontSize: 48 },
+  receiptTitle: { color: '#fff', fontSize: 20, fontWeight: '700' },
+  receiptBox: {
+    width: '100%', backgroundColor: '#111', borderRadius: 12,
+    padding: 16, gap: 10, borderWidth: 1, borderColor: '#2c2c2e',
+  },
+  receiptNum: { color: '#888', fontSize: 13, textAlign: 'center', marginBottom: 4 },
+  receiptRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  receiptLabel: { color: '#888', fontSize: 15 },
+  receiptVal: { color: '#fff', fontSize: 15 },
+  receiptValBig: { fontSize: 22, fontWeight: '800' },
+
+  // Table activation (in panel)
+  pinBox: {
+    backgroundColor: '#0d1a0d', borderRadius: 12, padding: 16, alignItems: 'center', gap: 6,
+    borderWidth: 1, borderColor: '#30d158',
+  },
+  pinLabel: { color: '#888', fontSize: 12 },
+  pinCode: { color: '#30d158', fontSize: 32, fontWeight: '800', letterSpacing: 6 },
+
+  // Empty state
   emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyText: { color: '#555', fontSize: 15 },
+
+  // Takeaway cards
   billCard: {
     backgroundColor: '#1c1c1e', borderRadius: 12, padding: 16,
     flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#2c2c2e',
@@ -536,5 +744,5 @@ const s = StyleSheet.create({
   billName: { color: '#fff', fontSize: 16, fontWeight: '700' },
   billSub: { color: '#888', fontSize: 13, marginTop: 2 },
   billAmount: { color: '#50c878', fontSize: 18, fontWeight: '700' },
-  billOpen: { color: '#555', fontSize: 12, marginTop: 2 },
+  billCharge: { color: '#555', fontSize: 12, marginTop: 2 },
 });
