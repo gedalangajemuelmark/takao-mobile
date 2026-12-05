@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, FlatList,
-  ActivityIndicator, ScrollView,
+  ActivityIndicator, ScrollView, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -38,6 +38,8 @@ export default function KdsScreen() {
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
   const router = useRouter();
+  const { width: SW } = useWindowDimensions();
+  const numCols = SW >= 1024 ? 3 : SW >= 700 ? 2 : 1;
   const canGoBack = user?.role === 'ADMIN' || user?.role === 'MANAGER';
 
   const [orders, setOrders] = useState<Order[]>([]);
@@ -141,9 +143,12 @@ export default function KdsScreen() {
         <FlatList
           data={sorted}
           keyExtractor={(o) => String(o.id)}
+          numColumns={numCols}
+          key={numCols}
           contentContainerStyle={{ padding: 12, gap: 12 }}
+          columnWrapperStyle={numCols > 1 ? { gap: 12 } : undefined}
           renderItem={({ item: o }) => (
-            <View style={[s.card, o.rush && s.cardRush]}>
+            <View style={[s.card, o.rush && s.cardRush, numCols > 1 && { flex: 1 }]}>
               {o.rush && (
                 <View style={s.rushBanner}>
                   <Text style={s.rushText}>⚡ RUSH</Text>

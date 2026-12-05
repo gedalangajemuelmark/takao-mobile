@@ -34,7 +34,26 @@ export interface RestaurantTable {
   capacity: number;
   zone?: string | null;
   status: string;
+  shape?: string | null;
+  posX: number;
+  posY: number;
+  w: number;
+  h: number;
   groupId?: number | null;
+  groupLabel?: string | null;
+  active: boolean;
+}
+
+export interface FloorElement {
+  id: number;
+  label: string;
+  elementType: string;
+  posX: number;
+  posY: number;
+  w: number;
+  h: number;
+  rotation: number;
+  zone?: string | null;
   active: boolean;
 }
 

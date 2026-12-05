@@ -1,8 +1,12 @@
 import api from './api';
-import { Order, RestaurantTable, TableSession } from '../types/api';
+import { FloorElement, Order, RestaurantTable, TableSession } from '../types/api';
 
 export async function getTables(): Promise<RestaurantTable[]> {
   return (await api.get<RestaurantTable[]>('/api/tables')).data;
+}
+
+export async function getFloorElements(): Promise<FloorElement[]> {
+  return (await api.get<FloorElement[]>('/api/floor-elements')).data;
 }
 
 export async function resolveSession(tableId: number): Promise<TableSession | null> {
