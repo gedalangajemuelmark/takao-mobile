@@ -4,7 +4,7 @@ import {
   ScrollView, Animated, TextInput, KeyboardAvoidingView, Platform,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../../store/auth.store';
 import { logout } from '../../../services/auth.service';
@@ -32,6 +32,7 @@ export default function CashierScreen() {
   const setUser = useAuthStore((s) => s.setUser);
   const router = useRouter();
   const { width: SW, height: SH } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isTablet = SW >= 700;
   const canGoBack = user?.role === 'ADMIN' || user?.role === 'MANAGER';
 
@@ -311,7 +312,7 @@ export default function CashierScreen() {
 
       {/* Receipt step */}
       {payStep === 'receipt' && receipt ? (
-        <ScrollView contentContainerStyle={s.receiptContainer}>
+        <ScrollView contentContainerStyle={[s.receiptContainer, { paddingBottom: 24 + insets.bottom }]}>
           <Text style={s.receiptCheck}>✓</Text>
           <Text style={s.receiptTitle}>Payment Confirmed</Text>
           <View style={s.receiptBox}>
@@ -346,7 +347,7 @@ export default function CashierScreen() {
           </TouchableOpacity>
         </ScrollView>
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 14 + insets.bottom }} keyboardShouldPersistTaps="handled">
 
           {/* No bill — available table */}
           {!selectedBill && tableState === 'available' && (
@@ -559,7 +560,7 @@ export default function CashierScreen() {
       ) : takeawayBills.length === 0 ? (
         <View style={s.emptyState}><Text style={s.emptyText}>No pending takeaway bills</Text></View>
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 14, gap: 10 }}>
+        <ScrollView contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 14 + insets.bottom }}>
           {takeawayBills.map((bill) => (
             <TouchableOpacity key={String(bill.takeawayOrderId)} style={s.billCard}
               onPress={() => openTakeawayPanel(bill)}>

@@ -4,7 +4,7 @@ import {
   ScrollView, FlatList, Animated, TextInput, Modal,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../../store/auth.store';
 import { logout } from '../../../services/auth.service';
@@ -41,6 +41,7 @@ export default function WaiterScreen() {
   const setUser = useAuthStore((s) => s.setUser);
   const router = useRouter();
   const { width: SW, height: SH } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isTablet = SW >= 700;
   const canGoBack = user?.role === 'ADMIN' || user?.role === 'MANAGER';
   const PANEL_H = SH * 0.74;
@@ -340,7 +341,7 @@ export default function WaiterScreen() {
 
   // ── Panel tab contents ─────────────────────────────────────────────────────
   const cartContent = (
-    <ScrollView contentContainerStyle={{ padding: 12, gap: 10 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 12, gap: 10, paddingBottom: 12 + insets.bottom }} keyboardShouldPersistTaps="handled">
       {!selectedSession ? (
         <View style={s.emptyState}>
           <Text style={s.emptyText}>No active session</Text>
@@ -403,7 +404,7 @@ export default function WaiterScreen() {
   );
 
   const ordersContent = (
-    <ScrollView contentContainerStyle={{ padding: 12, gap: 10 }}>
+    <ScrollView contentContainerStyle={{ padding: 12, gap: 10, paddingBottom: 12 + insets.bottom }}>
       {!selectedSession ? (
         <Text style={s.emptyText}>No active session</Text>
       ) : ordersLoading ? (
@@ -489,7 +490,7 @@ export default function WaiterScreen() {
         <FlatList
           data={filteredMenu}
           keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={{ padding: 12, gap: 8 }}
+          contentContainerStyle={{ padding: 12, gap: 8, paddingBottom: 12 + insets.bottom }}
           keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => {
             const cartQty = cart?.items
@@ -531,7 +532,7 @@ export default function WaiterScreen() {
   );
 
   const actionsContent = (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+    <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 16 + insets.bottom }}>
       {calledIds.has(selectedTable?.id ?? -1) && (
         <TouchableOpacity style={s.dismissBtn}
           onPress={() => setCalls((prev) => prev.filter((c) => c.tableId !== selectedTable?.id))}>

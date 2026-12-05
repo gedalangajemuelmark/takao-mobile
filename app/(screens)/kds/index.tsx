@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, TouchableOpacity, FlatList,
   ActivityIndicator, ScrollView, useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../../store/auth.store';
 import { logout } from '../../../services/auth.service';
@@ -39,6 +39,7 @@ export default function KdsScreen() {
   const setUser = useAuthStore((s) => s.setUser);
   const router = useRouter();
   const { width: SW } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const numCols = SW >= 1024 ? 3 : SW >= 700 ? 2 : 1;
   const canGoBack = user?.role === 'ADMIN' || user?.role === 'MANAGER';
 
@@ -145,7 +146,7 @@ export default function KdsScreen() {
           keyExtractor={(o) => String(o.id)}
           numColumns={numCols}
           key={numCols}
-          contentContainerStyle={{ padding: 12, gap: 12 }}
+          contentContainerStyle={{ padding: 12, gap: 12, paddingBottom: 12 + insets.bottom }}
           columnWrapperStyle={numCols > 1 ? { gap: 12 } : undefined}
           renderItem={({ item: o }) => (
             <View style={[s.card, o.rush && s.cardRush, numCols > 1 && { flex: 1 }]}>
