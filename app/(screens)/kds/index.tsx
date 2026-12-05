@@ -4,6 +4,7 @@ import {
   ActivityIndicator, ScrollView, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../../store/auth.store';
 import { logout } from '../../../services/auth.service';
@@ -62,7 +63,20 @@ export default function KdsScreen() {
     setOrders((prev) => {
       if (!ACTIVE.includes(o.status)) return prev.filter((x) => x.id !== o.id);
       const idx = prev.findIndex((x) => x.id === o.id);
-      if (idx === -1) return [o, ...prev];
+      if (idx === -1) {
+        // Brand-new order arriving — alert kitchen
+        const label = o.tableLabel ?? o.customerName ?? 'New order';
+        const itemCount = o.items.length;
+        Notifications.scheduleNotificationAsync({
+          content: {
+            title: 'New order',
+            body: `${label} · ${itemCount} item${itemCount !== 1 ? 's' : ''}`,
+            sound: true,
+          },
+          trigger: null,
+        });
+        return [o, ...prev];
+      }
       const next = [...prev];
       next[idx] = o;
       return next;

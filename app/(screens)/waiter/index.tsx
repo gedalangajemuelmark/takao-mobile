@@ -5,6 +5,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../../store/auth.store';
 import { logout } from '../../../services/auth.service';
@@ -104,7 +105,14 @@ export default function WaiterScreen() {
 
   const handleWaiterCall = useCallback((event: any) => {
     const call: WaiterCall = { sessionId: event.sessionId, tableId: event.tableId, tableLabel: event.tableLabel };
-    setCalls((prev) => prev.find((c) => c.sessionId === call.sessionId) ? prev : [call, ...prev]);
+    setCalls((prev) => {
+      if (prev.find((c) => c.sessionId === call.sessionId)) return prev;
+      Notifications.scheduleNotificationAsync({
+        content: { title: 'Table calling', body: `${call.tableLabel} is requesting assistance`, sound: true },
+        trigger: null,
+      });
+      return [call, ...prev];
+    });
   }, []);
 
   useStompSubscription('/topic/kitchen/orders', handleKitchenOrder);
