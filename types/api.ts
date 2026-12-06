@@ -176,6 +176,7 @@ export interface SystemConfig {
   businessName: string | null; address: string | null; cifNif: string | null;
   ivaRate: number | null; ivaLabel: string | null; currencyCode: string | null;
   receiptFooter: string | null; rgpdText: string | null; logoData: string | null;
+  defaultLanguage: string | null; defaultCountryCode: string | null;
 }
 
 export interface TelegramStatus {

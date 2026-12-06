@@ -853,12 +853,14 @@ export default function AdminScreen() {
       {settingsLoading ? <ActivityIndicator color="#e8b04b" style={{ marginTop: 32 }} /> : (
         <>
           {[
+            ['defaultLanguage', 'Default Language (en / es / fr)'],
+            ['defaultCountryCode', 'Default Country Code (ES, PH…)'],
+            ['currencyCode', 'Currency Code (EUR, PHP…)'],
             ['businessName', 'Business Name'],
             ['address', 'Address'],
             ['cifNif', 'CIF / NIF'],
             ['ivaRate', 'IVA Rate (%)'],
             ['ivaLabel', 'IVA Label'],
-            ['currencyCode', 'Currency Code'],
             ['receiptFooter', 'Receipt Footer'],
           ].map(([key, label]) => (
             <View key={key} style={{ gap: 4 }}>
