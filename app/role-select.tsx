@@ -10,10 +10,10 @@ type RoleOption = {
 };
 
 const ROLE_OPTIONS: RoleOption[] = [
-  { label: 'Waiter',       route: '/(screens)/waiter',  color: '#4a9eff' },
-  { label: 'Cashier',      route: '/(screens)/cashier', color: '#50c878' },
-  { label: 'KDS',          route: '/(screens)/kds',     color: '#ff6b35' },
-  { label: 'Admin Panel',  route: '/(screens)/admin',   color: '#e8b04b' },
+  { label: 'Camarero',       route: '/(screens)/waiter',  color: '#4a9eff' },
+  { label: 'Cajero',         route: '/(screens)/cashier', color: '#50c878' },
+  { label: 'KDS',            route: '/(screens)/kds',     color: '#ff6b35' },
+  { label: 'Panel Admin',    route: '/(screens)/admin',   color: '#e8b04b' },
 ];
 
 export default function RoleSelectScreen() {
@@ -29,8 +29,8 @@ export default function RoleSelectScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.greeting}>Welcome, {user?.username}</Text>
-      <Text style={styles.prompt}>Choose a screen to open</Text>
+      <Text style={styles.greeting}>Bienvenido, {user?.username}</Text>
+      <Text style={styles.prompt}>Elige una pantalla</Text>
 
       <View style={styles.grid}>
         {ROLE_OPTIONS.map((opt) => (
@@ -45,7 +45,7 @@ export default function RoleSelectScreen() {
       </View>
 
       <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-        <Text style={styles.logoutText}>Log Out</Text>
+        <Text style={styles.logoutText}>Cerrar sesión</Text>
       </TouchableOpacity>
     </View>
   );

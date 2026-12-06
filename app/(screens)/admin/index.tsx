@@ -29,14 +29,14 @@ import {
 type AdminTab = 'analytics' | 'reservations' | 'staff' | 'menu' | 'stock' | 'takeaway' | 'appcc' | 'settings' | 'telegram';
 
 const TABS: { key: AdminTab; label: string }[] = [
-  { key: 'analytics',    label: 'Analytics' },
-  { key: 'reservations', label: 'Reservations' },
-  { key: 'staff',        label: 'Staff' },
-  { key: 'menu',         label: 'Menu' },
+  { key: 'analytics',    label: 'Analíticas' },
+  { key: 'reservations', label: 'Reservas' },
+  { key: 'staff',        label: 'Personal' },
+  { key: 'menu',         label: 'Menú' },
   { key: 'stock',        label: 'Stock' },
-  { key: 'takeaway',     label: 'Takeaway' },
+  { key: 'takeaway',     label: 'Para llevar' },
   { key: 'appcc',        label: 'APPCC' },
-  { key: 'settings',     label: 'Settings' },
+  { key: 'settings',     label: 'Ajustes' },
   { key: 'telegram',     label: 'Telegram' },
 ];
 
@@ -184,9 +184,9 @@ export default function AdminScreen() {
   }
 
   async function handleDeactivate(s: Staff) {
-    Alert.alert('Deactivate', `Deactivate ${s.name}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Deactivate', style: 'destructive', onPress: async () => {
+    Alert.alert('Desactivar', `¿Desactivar a ${s.name}?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Desactivar', style: 'destructive', onPress: async () => {
         try {
           await deleteStaff(s.id);
           setStaffList((p) => p.map((x) => x.id === s.id ? { ...x, active: false } : x));
@@ -405,24 +405,24 @@ export default function AdminScreen() {
         <>
           {summary && (
             <>
-              <Text style={s.sectionTitle}>Today</Text>
+              <Text style={s.sectionTitle}>Hoy</Text>
               <View style={s.summaryGrid}>
-                <SummaryCard label="Revenue" value={fmt(summary.revenue)} color="#50c878" />
-                <SummaryCard label="Orders" value={String(summary.orderCount)} />
-                <SummaryCard label="Avg Ticket" value={fmt(summary.avgTicket)} />
-                <SummaryCard label="Covers" value={String(summary.reservationCovers)} />
+                <SummaryCard label="Ingresos" value={fmt(summary.revenue)} color="#50c878" />
+                <SummaryCard label="Pedidos" value={String(summary.orderCount)} />
+                <SummaryCard label="Ticket medio" value={fmt(summary.avgTicket)} />
+                <SummaryCard label="Comensales" value={String(summary.reservationCovers)} />
               </View>
               <View style={s.summaryGrid}>
-                <SummaryCard label="Dine-In" value={String(summary.dineInCount)} />
-                <SummaryCard label="Takeaway" value={String(summary.takeawayCount)} />
-                <SummaryCard label="Payments" value={String(summary.paymentCount)} />
-                <SummaryCard label="No-Shows" value={String(summary.noShows)} color={summary.noShows > 0 ? '#ff453a' : '#fff'} />
+                <SummaryCard label="Comedor" value={String(summary.dineInCount)} />
+                <SummaryCard label="Para llevar" value={String(summary.takeawayCount)} />
+                <SummaryCard label="Pagos" value={String(summary.paymentCount)} />
+                <SummaryCard label="No presentados" value={String(summary.noShows)} color={summary.noShows > 0 ? '#ff453a' : '#fff'} />
               </View>
             </>
           )}
           {topItems.length > 0 && (
             <>
-              <Text style={s.sectionTitle}>Top Items — Last 7 Days</Text>
+              <Text style={s.sectionTitle}>Más vendidos — Últimos 7 días</Text>
               {topItems.map((item, i) => (
                 <View key={item.menuItemId} style={s.topItemRow}>
                   <Text style={s.topItemRank}>#{i + 1}</Text>
@@ -436,7 +436,7 @@ export default function AdminScreen() {
             </>
           )}
           <TouchableOpacity style={s.refreshBtn} onPress={() => { loaded.delete('analytics'); loadAnalytics(); }}>
-            <Text style={s.refreshBtnText}>Refresh</Text>
+            <Text style={s.refreshBtnText}>Actualizar</Text>
           </TouchableOpacity>
         </>
       )}
@@ -459,7 +459,7 @@ export default function AdminScreen() {
         <Text style={s.dateLabel}>{resDate}</Text>
         <TouchableOpacity style={s.dateArrow} onPress={() => shiftDate(1)}><Text style={s.dateArrowText}>›</Text></TouchableOpacity>
         <TouchableOpacity style={s.newResBtn} onPress={() => setShowNewRes(true)}>
-          <Text style={s.newResBtnText}>+ New</Text>
+          <Text style={s.newResBtnText}>+ Nueva</Text>
         </TouchableOpacity>
       </View>
       {resLoading ? <ActivityIndicator color="#e8b04b" style={{ marginTop: 32 }} /> : (
@@ -467,7 +467,7 @@ export default function AdminScreen() {
           data={reservations}
           keyExtractor={(r) => String(r.id)}
           contentContainerStyle={{ padding: 12, gap: 10, paddingBottom: 12 + insets.bottom }}
-          ListEmptyComponent={<Text style={s.emptyText}>No reservations for this date</Text>}
+          ListEmptyComponent={<Text style={s.emptyText}>Sin reservas para esta fecha</Text>}
           renderItem={({ item: r }) => (
             <View style={s.resCard}>
               <View style={s.resCardTop}>
@@ -483,26 +483,26 @@ export default function AdminScreen() {
               <View style={s.resActions}>
                 {r.status === 'PENDING' && (
                   <TouchableOpacity style={[s.resAction, s.resActionGreen]} onPress={() => resAction(r.id, 'confirm')}>
-                    <Text style={[s.resActionText, { color: '#30d158' }]}>Confirm</Text>
+                    <Text style={[s.resActionText, { color: '#30d158' }]}>Confirmar</Text>
                   </TouchableOpacity>
                 )}
                 {r.status === 'CONFIRMED' && (
                   <TouchableOpacity style={[s.resAction, s.resActionBlue]} onPress={() => resAction(r.id, 'seat')}>
-                    <Text style={[s.resActionText, { color: '#0a84ff' }]}>Seat</Text>
+                    <Text style={[s.resActionText, { color: '#0a84ff' }]}>Sentar</Text>
                   </TouchableOpacity>
                 )}
                 {(r.status === 'PENDING' || r.status === 'CONFIRMED') && (
                   <TouchableOpacity style={[s.resAction, s.resActionOrange]} onPress={() => resAction(r.id, 'noshow')}>
-                    <Text style={[s.resActionText, { color: '#ff9500' }]}>No-Show</Text>
+                    <Text style={[s.resActionText, { color: '#ff9500' }]}>No presentado</Text>
                   </TouchableOpacity>
                 )}
                 {(r.status === 'PENDING' || r.status === 'CONFIRMED') && (
                   <TouchableOpacity style={[s.resAction, s.resActionRed]} onPress={() => resAction(r.id, 'cancel')}>
-                    <Text style={[s.resActionText, { color: '#ff453a' }]}>Cancel</Text>
+                    <Text style={[s.resActionText, { color: '#ff453a' }]}>Cancelar</Text>
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity style={[s.resAction, s.resActionDel]} onPress={() => resAction(r.id, 'delete')}>
-                  <Text style={[s.resActionText, { color: '#636366' }]}>Del</Text>
+                  <Text style={[s.resActionText, { color: '#636366' }]}>Elim.</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -515,20 +515,20 @@ export default function AdminScreen() {
         <View style={s.modalOverlay}>
           <View style={s.modalSheet}>
             <View style={s.modalHeader}>
-              <Text style={s.modalTitle}>New Reservation</Text>
+              <Text style={s.modalTitle}>Nueva Reserva</Text>
               <TouchableOpacity onPress={() => setShowNewRes(false)}><Text style={s.modalClose}>✕</Text></TouchableOpacity>
             </View>
             <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
-              <TextInput style={s.input} placeholder="Name" placeholderTextColor="#444" value={newRes.name} onChangeText={(v) => setNewRes((p) => ({ ...p, name: v }))} />
-              <TextInput style={s.input} placeholder="Phone" placeholderTextColor="#444" value={newRes.phone} onChangeText={(v) => setNewRes((p) => ({ ...p, phone: v }))} keyboardType="phone-pad" />
+              <TextInput style={s.input} placeholder="Nombre" placeholderTextColor="#444" value={newRes.name} onChangeText={(v) => setNewRes((p) => ({ ...p, name: v }))} />
+              <TextInput style={s.input} placeholder="Teléfono" placeholderTextColor="#444" value={newRes.phone} onChangeText={(v) => setNewRes((p) => ({ ...p, phone: v }))} keyboardType="phone-pad" />
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <TextInput style={[s.input, { flex: 1 }]} placeholder="Date (YYYY-MM-DD)" placeholderTextColor="#444" value={newRes.date} onChangeText={(v) => setNewRes((p) => ({ ...p, date: v }))} />
-                <TextInput style={[s.input, { flex: 1 }]} placeholder="Time (HH:MM)" placeholderTextColor="#444" value={newRes.time} onChangeText={(v) => setNewRes((p) => ({ ...p, time: v }))} />
+                <TextInput style={[s.input, { flex: 1 }]} placeholder="Fecha (AAAA-MM-DD)" placeholderTextColor="#444" value={newRes.date} onChangeText={(v) => setNewRes((p) => ({ ...p, date: v }))} />
+                <TextInput style={[s.input, { flex: 1 }]} placeholder="Hora (HH:MM)" placeholderTextColor="#444" value={newRes.time} onChangeText={(v) => setNewRes((p) => ({ ...p, time: v }))} />
               </View>
-              <TextInput style={s.input} placeholder="Party size" placeholderTextColor="#444" value={newRes.size} onChangeText={(v) => setNewRes((p) => ({ ...p, size: v }))} keyboardType="number-pad" />
-              <TextInput style={s.input} placeholder="Notes (optional)" placeholderTextColor="#444" value={newRes.notes} onChangeText={(v) => setNewRes((p) => ({ ...p, notes: v }))} />
+              <TextInput style={s.input} placeholder="Comensales" placeholderTextColor="#444" value={newRes.size} onChangeText={(v) => setNewRes((p) => ({ ...p, size: v }))} keyboardType="number-pad" />
+              <TextInput style={s.input} placeholder="Notas (opcional)" placeholderTextColor="#444" value={newRes.notes} onChangeText={(v) => setNewRes((p) => ({ ...p, notes: v }))} />
               <TouchableOpacity style={s.saveBtn} onPress={handleCreateRes}>
-                <Text style={s.saveBtnText}>Create Reservation</Text>
+                <Text style={s.saveBtnText}>Crear reserva</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -545,7 +545,7 @@ export default function AdminScreen() {
       <View style={s.staffHeader}>
         <Text style={s.staffCount}>{staffList.length} staff</Text>
         <TouchableOpacity style={s.newStaffBtn} onPress={() => setShowNewStaff(true)}>
-          <Text style={s.newStaffBtnText}>+ Add Staff</Text>
+          <Text style={s.newStaffBtnText}>+ Añadir</Text>
         </TouchableOpacity>
       </View>
       {staffLoading ? <ActivityIndicator color="#e8b04b" style={{ marginTop: 32 }} /> : (
@@ -553,13 +553,13 @@ export default function AdminScreen() {
           data={staffList}
           keyExtractor={(s) => String(s.id)}
           contentContainerStyle={{ padding: 12, gap: 10, paddingBottom: 12 + insets.bottom }}
-          ListEmptyComponent={<Text style={s.emptyText}>No staff found</Text>}
+          ListEmptyComponent={<Text style={s.emptyText}>Sin personal</Text>}
           renderItem={({ item: member }) => (
             <View style={[s.staffCard, !member.active && s.staffCardInactive]}>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Text style={s.staffName}>{member.name}</Text>
-                  {!member.active && <Text style={s.staffInactive}>Inactive</Text>}
+                  {!member.active && <Text style={s.staffInactive}>Inactivo</Text>}
                 </View>
                 <View style={[s.roleBadge, { borderColor: roleColor(member.role) }]}>
                   <Text style={[s.roleBadgeText, { color: roleColor(member.role) }]}>{member.role}</Text>
@@ -585,13 +585,13 @@ export default function AdminScreen() {
         <View style={s.modalOverlay}>
           <View style={s.modalSheet}>
             <View style={s.modalHeader}>
-              <Text style={s.modalTitle}>Add Staff</Text>
+              <Text style={s.modalTitle}>Añadir Personal</Text>
               <TouchableOpacity onPress={() => setShowNewStaff(false)}><Text style={s.modalClose}>✕</Text></TouchableOpacity>
             </View>
             <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
-              <TextInput style={s.input} placeholder="Full name" placeholderTextColor="#444" value={newStaff.name} onChangeText={(v) => setNewStaff((p) => ({ ...p, name: v }))} />
-              <TextInput style={s.input} placeholder="PIN (4–8 digits)" placeholderTextColor="#444" value={newStaff.pin} onChangeText={(v) => setNewStaff((p) => ({ ...p, pin: v }))} keyboardType="number-pad" secureTextEntry />
-              <Text style={s.inputLabel}>Role</Text>
+              <TextInput style={s.input} placeholder="Nombre completo" placeholderTextColor="#444" value={newStaff.name} onChangeText={(v) => setNewStaff((p) => ({ ...p, name: v }))} />
+              <TextInput style={s.input} placeholder="PIN (4–8 dígitos)" placeholderTextColor="#444" value={newStaff.pin} onChangeText={(v) => setNewStaff((p) => ({ ...p, pin: v }))} keyboardType="number-pad" secureTextEntry />
+              <Text style={s.inputLabel}>Rol</Text>
               <View style={s.roleGrid}>
                 {ROLES.map((r) => (
                   <TouchableOpacity key={r} style={[s.roleChip, newStaff.role === r && s.roleChipActive]} onPress={() => setNewStaff((p) => ({ ...p, role: r }))}>
@@ -600,7 +600,7 @@ export default function AdminScreen() {
                 ))}
               </View>
               <TouchableOpacity style={s.saveBtn} onPress={handleCreateStaff}>
-                <Text style={s.saveBtnText}>Create Staff</Text>
+                <Text style={s.saveBtnText}>Crear</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -616,9 +616,9 @@ export default function AdminScreen() {
               <TouchableOpacity onPress={() => setPinTarget(null)}><Text style={s.modalClose}>✕</Text></TouchableOpacity>
             </View>
             <View style={{ padding: 16, gap: 10 }}>
-              <TextInput style={s.input} placeholder="New PIN" placeholderTextColor="#444" value={newPin} onChangeText={setNewPin} keyboardType="number-pad" secureTextEntry />
+              <TextInput style={s.input} placeholder="Nuevo PIN" placeholderTextColor="#444" value={newPin} onChangeText={setNewPin} keyboardType="number-pad" secureTextEntry />
               <TouchableOpacity style={s.saveBtn} onPress={handleChangePin}>
-                <Text style={s.saveBtnText}>Save PIN</Text>
+                <Text style={s.saveBtnText}>Guardar PIN</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -635,7 +635,7 @@ export default function AdminScreen() {
           style={s.menuSearchInput}
           value={menuSearch}
           onChangeText={setMenuSearch}
-          placeholder="Search items…"
+          placeholder="Buscar artículos…"
           placeholderTextColor="#555"
         />
       </View>
@@ -644,7 +644,7 @@ export default function AdminScreen() {
           data={filteredMenu}
           keyExtractor={(i) => String(i.id)}
           contentContainerStyle={{ padding: 12, gap: 8, paddingBottom: 12 + insets.bottom }}
-          ListEmptyComponent={<Text style={s.emptyText}>No items found</Text>}
+          ListEmptyComponent={<Text style={s.emptyText}>Sin artículos</Text>}
           renderItem={({ item }) => (
             <View style={[s.menuRow, !item.available && s.menuRowOff]}>
               <View style={{ flex: 1 }}>
@@ -683,12 +683,12 @@ export default function AdminScreen() {
             data={stock}
             keyExtractor={(i) => String(i.ingredientId)}
             contentContainerStyle={{ padding: 12, gap: 8, paddingBottom: 12 + insets.bottom }}
-            ListEmptyComponent={<Text style={s.emptyText}>Stock data empty</Text>}
+            ListEmptyComponent={<Text style={s.emptyText}>Sin datos de stock</Text>}
             renderItem={({ item }) => (
               <View style={[s.stockRow, item.lowStock && s.stockRowLow]}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.stockName}>{item.name}</Text>
-                  <Text style={s.stockUnit}>{item.quantityOnHand.toFixed(1)} {item.unit} · threshold {item.alertThreshold}</Text>
+                  <Text style={s.stockUnit}>{item.quantityOnHand.toFixed(1)} {item.unit} · umbral {item.alertThreshold}</Text>
                 </View>
                 {item.lowStock && <Text style={s.lowStockBadge}>LOW</Text>}
               </View>
@@ -699,22 +699,22 @@ export default function AdminScreen() {
             data={shopping}
             keyExtractor={(i) => String(i.ingredientId)}
             contentContainerStyle={{ padding: 12, gap: 8, paddingBottom: 12 + insets.bottom }}
-            ListEmptyComponent={<Text style={s.emptyText}>Nothing to order</Text>}
+            ListEmptyComponent={<Text style={s.emptyText}>Nada que pedir</Text>}
             renderItem={({ item }) => (
               <View style={s.stockRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.stockName}>{item.name}</Text>
                   <Text style={s.stockUnit}>{item.quantityOnHand.toFixed(1)} / {item.alertThreshold} {item.unit}</Text>
                 </View>
-                <Text style={[s.stockName, { color: '#ff9500' }]}>Need {item.needed.toFixed(1)}</Text>
+                <Text style={[s.stockName, { color: '#ff9500' }]}>Pedir {item.needed.toFixed(1)}</Text>
               </View>
             )}
           />
         ) : (
           <ScrollView contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 16 + insets.bottom }}>
-            <Text style={s.inputLabel}>Ingredient ID</Text>
+            <Text style={s.inputLabel}>ID Ingrediente</Text>
             <TextInput style={s.input} value={moveIngId} onChangeText={setMoveIngId} keyboardType="number-pad" placeholder="ID" placeholderTextColor="#444" />
-            <Text style={s.inputLabel}>Type</Text>
+            <Text style={s.inputLabel}>Tipo</Text>
             <View style={s.roleGrid}>
               {['DELIVERY', 'WASTE', 'ADJUSTMENT'].map((t) => (
                 <TouchableOpacity key={t} style={[s.roleChip, moveType === t && s.roleChipActive]} onPress={() => setMoveType(t)}>
@@ -722,12 +722,12 @@ export default function AdminScreen() {
                 </TouchableOpacity>
               ))}
             </View>
-            <Text style={s.inputLabel}>Quantity</Text>
+            <Text style={s.inputLabel}>Cantidad</Text>
             <TextInput style={s.input} value={moveQty} onChangeText={setMoveQty} keyboardType="decimal-pad" placeholder="0.0" placeholderTextColor="#444" />
-            <Text style={s.inputLabel}>Note (optional)</Text>
+            <Text style={s.inputLabel}>Nota (opcional)</Text>
             <TextInput style={s.input} value={moveNote} onChangeText={setMoveNote} placeholder="…" placeholderTextColor="#444" />
             <TouchableOpacity style={[s.saveBtn, moveLoading && { opacity: 0.6 }]} onPress={handleLogMove} disabled={moveLoading}>
-              {moveLoading ? <ActivityIndicator color="#111" /> : <Text style={s.saveBtnText}>Log Movement</Text>}
+              {moveLoading ? <ActivityIndicator color="#111" /> : <Text style={s.saveBtnText}>Registrar movimiento</Text>}
             </TouchableOpacity>
           </ScrollView>
         )
@@ -738,13 +738,13 @@ export default function AdminScreen() {
   // ── Section: Takeaway ──────────────────────────────────────────────────────
   const takeawayContent = (
     <View style={{ flex: 1 }}>
-      <TouchableOpacity style={s.refreshBtn} onPress={loadTakeaway}><Text style={s.refreshBtnText}>Refresh</Text></TouchableOpacity>
+      <TouchableOpacity style={s.refreshBtn} onPress={loadTakeaway}><Text style={s.refreshBtnText}>Actualizar</Text></TouchableOpacity>
       {takeawayLoading ? <ActivityIndicator color="#e8b04b" style={{ marginTop: 32 }} /> : (
         <FlatList
           data={takeawayOrders}
           keyExtractor={(o) => String(o.id)}
           contentContainerStyle={{ padding: 12, gap: 10, paddingBottom: 12 + insets.bottom }}
-          ListEmptyComponent={<Text style={s.emptyText}>No pending orders</Text>}
+          ListEmptyComponent={<Text style={s.emptyText}>Sin pedidos pendientes</Text>}
           renderItem={({ item: o }) => (
             <View style={s.twCard}>
               <View style={s.twCardTop}>
@@ -759,12 +759,12 @@ export default function AdminScreen() {
               <View style={s.resActions}>
                 {o.status === 'PENDING' && (
                   <TouchableOpacity style={[s.resAction, s.resActionGreen]} onPress={() => handleTakeawayAction(o.id, 'confirm')}>
-                    <Text style={[s.resActionText, { color: '#30d158' }]}>Confirm</Text>
+                    <Text style={[s.resActionText, { color: '#30d158' }]}>Confirmar</Text>
                   </TouchableOpacity>
                 )}
                 {(o.status === 'CONFIRMED' || o.status === 'READY') && (
                   <TouchableOpacity style={[s.resAction, s.resActionBlue]} onPress={() => handleTakeawayAction(o.id, 'deliver')}>
-                    <Text style={[s.resActionText, { color: '#0a84ff' }]}>Delivered</Text>
+                    <Text style={[s.resActionText, { color: '#0a84ff' }]}>Entregado</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -781,9 +781,9 @@ export default function AdminScreen() {
   const appccContent = (
     <View style={{ flex: 1 }}>
       <View style={s.staffHeader}>
-        <Text style={s.staffCount}>{appccLogs.length} recent logs</Text>
+        <Text style={s.staffCount}>{appccLogs.length} registros recientes</Text>
         <TouchableOpacity style={s.newStaffBtn} onPress={() => setShowNewLog(true)}>
-          <Text style={s.newStaffBtnText}>+ Log</Text>
+          <Text style={s.newStaffBtnText}>+ Registrar</Text>
         </TouchableOpacity>
       </View>
       {appccLoading ? <ActivityIndicator color="#e8b04b" style={{ marginTop: 32 }} /> : (
@@ -791,7 +791,7 @@ export default function AdminScreen() {
           data={appccLogs}
           keyExtractor={(l) => String(l.id)}
           contentContainerStyle={{ padding: 12, gap: 8, paddingBottom: 12 + insets.bottom }}
-          ListEmptyComponent={<Text style={s.emptyText}>No logs yet</Text>}
+          ListEmptyComponent={<Text style={s.emptyText}>Sin registros</Text>}
           renderItem={({ item: log }) => (
             <View style={s.appccRow}>
               <View style={[s.appccStatus, { backgroundColor: appccStatusColor(log.status) }]} />
@@ -811,11 +811,11 @@ export default function AdminScreen() {
         <View style={s.modalOverlay}>
           <View style={s.modalSheet}>
             <View style={s.modalHeader}>
-              <Text style={s.modalTitle}>New APPCC Log</Text>
+              <Text style={s.modalTitle}>Nuevo Registro APPCC</Text>
               <TouchableOpacity onPress={() => setShowNewLog(false)}><Text style={s.modalClose}>✕</Text></TouchableOpacity>
             </View>
             <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
-              <Text style={s.inputLabel}>Type</Text>
+              <Text style={s.inputLabel}>Tipo</Text>
               <View style={s.roleGrid}>
                 {['TEMPERATURE', 'CLEANING', 'OTHER'].map((t) => (
                   <TouchableOpacity key={t} style={[s.roleChip, newLog.logType === t && s.roleChipActive]} onPress={() => setNewLog((p) => ({ ...p, logType: t }))}>
@@ -823,13 +823,13 @@ export default function AdminScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
-              <TextInput style={s.input} placeholder="Description" placeholderTextColor="#444" value={newLog.description} onChangeText={(v) => setNewLog((p) => ({ ...p, description: v }))} />
+              <TextInput style={s.input} placeholder="Descripción" placeholderTextColor="#444" value={newLog.description} onChangeText={(v) => setNewLog((p) => ({ ...p, description: v }))} />
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <TextInput style={[s.input, { flex: 1 }]} placeholder="Value" placeholderTextColor="#444" value={newLog.value} onChangeText={(v) => setNewLog((p) => ({ ...p, value: v }))} keyboardType="decimal-pad" />
-                <TextInput style={[s.input, { flex: 1 }]} placeholder="Unit (°C, …)" placeholderTextColor="#444" value={newLog.unit} onChangeText={(v) => setNewLog((p) => ({ ...p, unit: v }))} />
+                <TextInput style={[s.input, { flex: 1 }]} placeholder="Valor" placeholderTextColor="#444" value={newLog.value} onChangeText={(v) => setNewLog((p) => ({ ...p, value: v }))} keyboardType="decimal-pad" />
+                <TextInput style={[s.input, { flex: 1 }]} placeholder="Unidad (°C, …)" placeholderTextColor="#444" value={newLog.unit} onChangeText={(v) => setNewLog((p) => ({ ...p, unit: v }))} />
               </View>
-              <TextInput style={s.input} placeholder="Recorded by" placeholderTextColor="#444" value={newLog.recordedBy} onChangeText={(v) => setNewLog((p) => ({ ...p, recordedBy: v }))} />
-              <Text style={s.inputLabel}>Status</Text>
+              <TextInput style={s.input} placeholder="Registrado por" placeholderTextColor="#444" value={newLog.recordedBy} onChangeText={(v) => setNewLog((p) => ({ ...p, recordedBy: v }))} />
+              <Text style={s.inputLabel}>Estado</Text>
               <View style={s.roleGrid}>
                 {['OK', 'WARNING', 'ISSUE'].map((st) => (
                   <TouchableOpacity key={st} style={[s.roleChip, newLog.status === st && s.roleChipActive]} onPress={() => setNewLog((p) => ({ ...p, status: st }))}>
@@ -838,7 +838,7 @@ export default function AdminScreen() {
                 ))}
               </View>
               <TouchableOpacity style={s.saveBtn} onPress={handleCreateLog}>
-                <Text style={s.saveBtnText}>Save Log</Text>
+                <Text style={s.saveBtnText}>Guardar</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -853,15 +853,15 @@ export default function AdminScreen() {
       {settingsLoading ? <ActivityIndicator color="#e8b04b" style={{ marginTop: 32 }} /> : (
         <>
           {[
-            ['defaultLanguage', 'Default Language (en / es / fr)'],
-            ['defaultCountryCode', 'Default Country Code (ES, PH…)'],
-            ['currencyCode', 'Currency Code (EUR, PHP…)'],
-            ['businessName', 'Business Name'],
-            ['address', 'Address'],
+            ['defaultLanguage', 'Idioma por defecto (en / es / fr)'],
+            ['defaultCountryCode', 'Código de país (ES, PH…)'],
+            ['currencyCode', 'Código de moneda (EUR, PHP…)'],
+            ['businessName', 'Nombre del negocio'],
+            ['address', 'Dirección'],
             ['cifNif', 'CIF / NIF'],
-            ['ivaRate', 'IVA Rate (%)'],
-            ['ivaLabel', 'IVA Label'],
-            ['receiptFooter', 'Receipt Footer'],
+            ['ivaRate', 'Tipo IVA (%)'],
+            ['ivaLabel', 'Texto IVA'],
+            ['receiptFooter', 'Pie de ticket'],
           ].map(([key, label]) => (
             <View key={key} style={{ gap: 4 }}>
               <Text style={s.inputLabel}>{label}</Text>
@@ -875,7 +875,7 @@ export default function AdminScreen() {
             </View>
           ))}
           <TouchableOpacity style={[s.saveBtn, settingsSaving && { opacity: 0.6 }]} onPress={handleSaveSettings} disabled={settingsSaving}>
-            {settingsSaving ? <ActivityIndicator color="#111" /> : <Text style={s.saveBtnText}>Save Settings</Text>}
+            {settingsSaving ? <ActivityIndicator color="#111" /> : <Text style={s.saveBtnText}>Guardar ajustes</Text>}
           </TouchableOpacity>
         </>
       )}
@@ -891,22 +891,22 @@ export default function AdminScreen() {
             <View style={s.tgStatusCard}>
               <View style={[s.tgDot, { backgroundColor: tgStatus.configured ? '#30d158' : '#ff453a' }]} />
               <View style={{ flex: 1 }}>
-                <Text style={s.tgBotName}>{tgStatus.botUsername ?? 'Bot not configured'}</Text>
-                <Text style={s.tgLinked}>{tgStatus.linkedCount} linked accounts</Text>
+                <Text style={s.tgBotName}>{tgStatus.botUsername ?? 'Bot no configurado'}</Text>
+                <Text style={s.tgLinked}>{tgStatus.linkedCount} cuentas vinculadas</Text>
               </View>
             </View>
           )}
-          <Text style={s.sectionTitle}>Linked Staff</Text>
+          <Text style={s.sectionTitle}>Personal vinculado</Text>
           {tgLinks.length === 0
-            ? <Text style={s.emptyText}>No linked accounts</Text>
+            ? <Text style={s.emptyText}>Sin cuentas vinculadas</Text>
             : tgLinks.map((link) => (
               <View key={link.id} style={s.tgLinkRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.tgLinkName}>{link.staffName}</Text>
-                  <Text style={s.tgLinkMeta}>{link.verified ? '✓ Verified' : '⏳ Pending'}</Text>
+                  <Text style={s.tgLinkMeta}>{link.verified ? '✓ Verificado' : '⏳ Pendiente'}</Text>
                 </View>
                 <TouchableOpacity style={s.unlinkBtn} onPress={() => handleUnlinkTelegram(link.id)}>
-                  <Text style={s.unlinkBtnText}>Unlink</Text>
+                  <Text style={s.unlinkBtnText}>Desvincular</Text>
                 </TouchableOpacity>
               </View>
             ))
@@ -921,10 +921,10 @@ export default function AdminScreen() {
     <SafeAreaView style={s.container}>
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.replace('/role-select')}>
-          <Text style={s.back}>← Back</Text>
+          <Text style={s.back}>← Atrás</Text>
         </TouchableOpacity>
-        <Text style={s.headerTitle}>Admin Panel</Text>
-        <TouchableOpacity onPress={handleLogout}><Text style={s.logout}>Log Out</Text></TouchableOpacity>
+        <Text style={s.headerTitle}>Panel Admin</Text>
+        <TouchableOpacity onPress={handleLogout}><Text style={s.logout}>Salir</Text></TouchableOpacity>
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.tabBar}

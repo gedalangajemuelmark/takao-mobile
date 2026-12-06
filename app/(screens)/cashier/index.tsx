@@ -237,7 +237,7 @@ export default function CashierScreen() {
         setTakeawayBills((prev) => prev.filter((b) => b.takeawayOrderId !== selectedBill.takeawayOrderId));
       }
     } catch {
-      setPayError('Payment failed. Please try again.');
+      setPayError('Pago fallido. Inténtalo de nuevo.');
     } finally {
       setPaying(false);
     }
@@ -299,9 +299,9 @@ export default function CashierScreen() {
           </Text>
           <Text style={s.panelSubtitle}>
             {selectedTable
-              ? (tableState === 'has-bill' ? 'Has Bill'
-                : tableState === 'ordering' ? 'Open Session'
-                : 'Available')
+              ? (tableState === 'has-bill' ? 'Con cuenta'
+                : tableState === 'ordering' ? 'Sesión abierta'
+                : 'Disponible')
               : selectedBill?.takeawayOrderId ? 'Takeaway' : ''}
           </Text>
         </View>
@@ -314,7 +314,7 @@ export default function CashierScreen() {
       {payStep === 'receipt' && receipt ? (
         <ScrollView contentContainerStyle={[s.receiptContainer, { paddingBottom: 24 + insets.bottom }]}>
           <Text style={s.receiptCheck}>✓</Text>
-          <Text style={s.receiptTitle}>Payment Confirmed</Text>
+          <Text style={s.receiptTitle}>Pago confirmado</Text>
           <View style={s.receiptBox}>
             <Text style={s.receiptNum}>Receipt #{receipt.receiptNumber}</Text>
             {receipt.discountAmount > 0 && (
@@ -325,17 +325,17 @@ export default function CashierScreen() {
             )}
             {receipt.discountAmount > 0 && (
               <View style={s.receiptRow}>
-                <Text style={s.receiptLabel}>Discount</Text>
+                <Text style={s.receiptLabel}>Descuento</Text>
                 <Text style={[s.receiptVal, { color: '#ff453a' }]}>−₱{receipt.discountAmount.toFixed(2)}</Text>
               </View>
             )}
             <View style={s.receiptRow}>
-              <Text style={[s.receiptLabel, { color: '#fff' }]}>Total Paid</Text>
+              <Text style={[s.receiptLabel, { color: '#fff' }]}>Total pagado</Text>
               <Text style={[s.receiptVal, s.receiptValBig]}>₱{receipt.total.toFixed(2)}</Text>
             </View>
             {(receipt.changeAmount ?? 0) > 0 && (
               <View style={s.receiptRow}>
-                <Text style={s.receiptLabel}>Change</Text>
+                <Text style={s.receiptLabel}>Cambio</Text>
                 <Text style={[s.receiptVal, { color: '#30d158', fontWeight: '700' }]}>
                   ₱{receipt.changeAmount!.toFixed(2)}
                 </Text>
@@ -343,7 +343,7 @@ export default function CashierScreen() {
             )}
           </View>
           <TouchableOpacity style={s.payBtn} onPress={() => { resetPayFlow(); closePanel(); }}>
-            <Text style={s.payBtnText}>Done</Text>
+            <Text style={s.payBtnText}>Listo</Text>
           </TouchableOpacity>
         </ScrollView>
       ) : (
@@ -352,18 +352,18 @@ export default function CashierScreen() {
           {/* No bill — available table */}
           {!selectedBill && tableState === 'available' && (
             <View style={{ gap: 12 }}>
-              <Text style={s.panelEmpty}>No active session for this table</Text>
+              <Text style={s.panelEmpty}>Sin sesión activa para esta mesa</Text>
               <TouchableOpacity
                 style={[s.payBtn, activating && { opacity: 0.6 }]}
                 onPress={() => selectedTable && handleActivate(selectedTable)}
                 disabled={activating}>
                 {activating
                   ? <ActivityIndicator color="#111" />
-                  : <Text style={s.payBtnText}>Activate Table</Text>}
+                  : <Text style={s.payBtnText}>Activar mesa</Text>}
               </TouchableOpacity>
               {activatedPin && (
                 <View style={s.pinBox}>
-                  <Text style={s.pinLabel}>Activation PIN</Text>
+                  <Text style={s.pinLabel}>PIN de activación</Text>
                   <Text style={s.pinCode}>{activatedPin}</Text>
                 </View>
               )}
@@ -373,17 +373,17 @@ export default function CashierScreen() {
           {/* No bill — ordering table or after payment */}
           {!selectedBill && tableState === 'ordering' && (
             <View style={{ gap: 12, marginTop: 8 }}>
-              <Text style={s.panelEmpty}>Session is open — no bill yet</Text>
+              <Text style={s.panelEmpty}>Sesión abierta — sin cuenta aún</Text>
               {!showCloseConfirm ? (
                 <TouchableOpacity style={s.closeTableBtn} onPress={() => setShowCloseConfirm(true)}>
-                  <Text style={s.closeTableBtnText}>Close Table</Text>
+                  <Text style={s.closeTableBtnText}>Cerrar mesa</Text>
                 </TouchableOpacity>
               ) : (
                 <View style={s.confirmBox}>
-                  <Text style={s.confirmText}>Close this table? All pending orders will be cancelled.</Text>
+                  <Text style={s.confirmText}>¿Cerrar esta mesa? Los pedidos pendientes serán cancelados.</Text>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <TouchableOpacity style={[s.confirmBtn]} onPress={() => setShowCloseConfirm(false)}>
-                      <Text style={s.confirmBtnText}>Cancel</Text>
+                      <Text style={s.confirmBtnText}>Cancelar</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={[s.confirmBtn, s.confirmBtnRed, closingTable && { opacity: 0.6 }]}
@@ -391,7 +391,7 @@ export default function CashierScreen() {
                       disabled={closingTable}>
                       {closingTable
                         ? <ActivityIndicator color="#ff453a" size="small" />
-                        : <Text style={[s.confirmBtnText, { color: '#ff453a' }]}>Confirm</Text>}
+                        : <Text style={[s.confirmBtnText, { color: '#ff453a' }]}>Confirmar</Text>}
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -427,14 +427,14 @@ export default function CashierScreen() {
 
               {/* Discount section */}
               <View style={{ gap: 8 }}>
-                <Text style={s.sectionLabel}>Discount</Text>
+                <Text style={s.sectionLabel}>Descuento</Text>
                 <View style={s.discountRow}>
                   {(['NONE', 'FLAT', 'PERCENT'] as DiscountType[]).map((dt) => (
                     <TouchableOpacity key={dt}
                       style={[s.discBtn, discountType === dt && s.discBtnActive]}
                       onPress={() => { setDiscountType(dt); setDiscountValue(''); }}>
                       <Text style={[s.discBtnText, discountType === dt && s.discBtnTextActive]}>
-                        {dt === 'NONE' ? 'None' : dt === 'FLAT' ? '₱ Off' : '% Off'}
+                        {dt === 'NONE' ? 'Ninguno' : dt === 'FLAT' ? '₱ Resto' : '% Resto'}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -462,7 +462,7 @@ export default function CashierScreen() {
               {/* Go to payment */}
               {payStep === 'bill' && (
                 <TouchableOpacity style={s.payBtn} onPress={() => setPayStep('pay')}>
-                  <Text style={s.payBtnText}>Proceed to Payment →</Text>
+                  <Text style={s.payBtnText}>Proceder al pago →</Text>
                 </TouchableOpacity>
               )}
 
@@ -482,19 +482,19 @@ export default function CashierScreen() {
                   {(method === 'CASH' || method === 'MIXED') && (
                     <View style={{ gap: 6 }}>
                       <Text style={s.inputLabel}>
-                        {method === 'MIXED' ? 'Cash Amount' : 'Cash Received'}
+                        {method === 'MIXED' ? 'Efectivo' : 'Efectivo recibido'}
                       </Text>
                       <TextInput style={s.cashInput} value={cashInput} onChangeText={setCashInput}
                         keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#444" />
                       {method === 'CASH' && cashNum >= finalTotal && finalTotal > 0 && (
                         <View style={s.changeRow}>
-                          <Text style={s.changeLabel}>Change</Text>
+                          <Text style={s.changeLabel}>Cambio</Text>
                           <Text style={s.changeAmt}>₱{change.toFixed(2)}</Text>
                         </View>
                       )}
                       {method === 'MIXED' && cashNum > 0 && cashNum < finalTotal && (
                         <View style={s.changeRow}>
-                          <Text style={s.changeLabel}>Card charge</Text>
+                          <Text style={s.changeLabel}>Cargo tarjeta</Text>
                           <Text style={s.changeAmt}>₱{cardAmount.toFixed(2)}</Text>
                         </View>
                       )}
@@ -503,7 +503,7 @@ export default function CashierScreen() {
 
                   {method === 'CARD' && (
                     <View style={s.cardInfo}>
-                      <Text style={s.cardInfoText}>Charge ₱{finalTotal.toFixed(2)} to card</Text>
+                      <Text style={s.cardInfoText}>Cobrar ₱{finalTotal.toFixed(2)} con tarjeta</Text>
                     </View>
                   )}
 
@@ -515,11 +515,11 @@ export default function CashierScreen() {
                     disabled={!canPay() || paying}>
                     {paying
                       ? <ActivityIndicator color="#111" />
-                      : <Text style={s.payBtnText}>Confirm Payment</Text>}
+                      : <Text style={s.payBtnText}>Confirmar pago</Text>}
                   </TouchableOpacity>
 
                   <TouchableOpacity style={s.backBtn} onPress={() => setPayStep('bill')}>
-                    <Text style={s.backBtnText}>← Edit Bill</Text>
+                    <Text style={s.backBtnText}>← Editar cuenta</Text>
                   </TouchableOpacity>
                 </>
               )}
@@ -536,16 +536,16 @@ export default function CashierScreen() {
       <View style={[s.leftPane, isTablet ? { flex: 0.58 } : { flex: 1 }]}>
         {floorCanvas}
         <View style={s.legend}>
-          <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: '#50c878' }]} /><Text style={s.legendText}>Has bill</Text></View>
-          <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: '#0a84ff' }]} /><Text style={s.legendText}>Open tab</Text></View>
-          <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: '#ff9500' }]} /><Text style={s.legendText}>Reserved</Text></View>
+          <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: '#50c878' }]} /><Text style={s.legendText}>Con cuenta</Text></View>
+          <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: '#0a84ff' }]} /><Text style={s.legendText}>Sesión abierta</Text></View>
+          <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: '#ff9500' }]} /><Text style={s.legendText}>Reservada</Text></View>
         </View>
       </View>
       {isTablet && (
         <View style={[s.rightPane, { flex: 0.42 }]}>
           {panelOpen ? paymentPanel : (
             <View style={s.panelIdle}>
-              <Text style={s.panelIdleText}>Tap a table to open it</Text>
+              <Text style={s.panelIdleText}>Toca una mesa para abrirla</Text>
             </View>
           )}
         </View>
@@ -558,7 +558,7 @@ export default function CashierScreen() {
       {loading ? (
         <ActivityIndicator color="#e8b04b" size="large" style={{ marginTop: 48 }} />
       ) : takeawayBills.length === 0 ? (
-        <View style={s.emptyState}><Text style={s.emptyText}>No pending takeaway bills</Text></View>
+        <View style={s.emptyState}><Text style={s.emptyText}>Sin cuentas para llevar pendientes</Text></View>
       ) : (
         <ScrollView contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 14 + insets.bottom }}>
           {takeawayBills.map((bill) => (
@@ -572,7 +572,7 @@ export default function CashierScreen() {
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={s.billAmount}>₱{bill.subtotal.toFixed(2)}</Text>
-                <Text style={s.billCharge}>Charge →</Text>
+                <Text style={s.billCharge}>Cobrar →</Text>
               </View>
             </TouchableOpacity>
           ))}
@@ -587,11 +587,11 @@ export default function CashierScreen() {
       <View style={s.header}>
         {canGoBack
           ? <TouchableOpacity onPress={() => router.replace('/role-select')}>
-              <Text style={s.back}>← Back</Text>
+              <Text style={s.back}>← Atrás</Text>
             </TouchableOpacity>
           : <View style={{ width: 48 }} />}
-        <Text style={s.headerTitle}>Cashier</Text>
-        <TouchableOpacity onPress={handleLogout}><Text style={s.logout}>Log Out</Text></TouchableOpacity>
+        <Text style={s.headerTitle}>Cajero</Text>
+        <TouchableOpacity onPress={handleLogout}><Text style={s.logout}>Salir</Text></TouchableOpacity>
       </View>
 
       {/* Main tabs */}
@@ -600,14 +600,14 @@ export default function CashierScreen() {
           style={[s.mainTab, mainTab === 'floor' && s.mainTabActive]}
           onPress={() => { setMainTab('floor'); closePanel(); }}>
           <Text style={[s.mainTabText, mainTab === 'floor' && s.mainTabTextActive]}>
-            Floor{dineInBills.length > 0 ? ` (${dineInBills.length})` : ''}
+            Sala{dineInBills.length > 0 ? ` (${dineInBills.length})` : ''}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[s.mainTab, mainTab === 'takeaway' && s.mainTabActive]}
           onPress={() => { setMainTab('takeaway'); closePanel(); }}>
           <Text style={[s.mainTabText, mainTab === 'takeaway' && s.mainTabTextActive]}>
-            Takeaway{takeawayBills.length > 0 ? ` (${takeawayBills.length})` : ''}
+            Para llevar{takeawayBills.length > 0 ? ` (${takeawayBills.length})` : ''}
           </Text>
         </TouchableOpacity>
       </View>

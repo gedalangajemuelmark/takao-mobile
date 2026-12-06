@@ -108,7 +108,7 @@ export default function WaiterScreen() {
     setCalls((prev) => {
       if (prev.find((c) => c.sessionId === call.sessionId)) return prev;
       Notifications.scheduleNotificationAsync({
-        content: { title: 'Table calling', body: `${call.tableLabel} is requesting assistance`, sound: true },
+        content: { title: 'Mesa llamando', body: `${call.tableLabel} pide asistencia`, sound: true },
         trigger: null,
       });
       return [call, ...prev];
@@ -378,15 +378,15 @@ export default function WaiterScreen() {
     <ScrollView contentContainerStyle={{ padding: 12, gap: 10, paddingBottom: 12 + insets.bottom }} keyboardShouldPersistTaps="handled">
       {!selectedSession ? (
         <View style={s.emptyState}>
-          <Text style={s.emptyText}>No active session</Text>
-          <Text style={s.emptyHint}>Activate the table from the Actions tab</Text>
+          <Text style={s.emptyText}>Sin sesión activa</Text>
+          <Text style={s.emptyHint}>Activa la mesa desde la pestaña Acciones</Text>
         </View>
       ) : cartLoading ? (
         <ActivityIndicator color="#e8b04b" style={{ marginTop: 32 }} />
       ) : !cart || cart.items.length === 0 ? (
         <View style={s.emptyState}>
-          <Text style={s.emptyText}>Cart is empty</Text>
-          <Text style={s.emptyHint}>Add items from the Menu tab</Text>
+          <Text style={s.emptyText}>Pedido vacío</Text>
+          <Text style={s.emptyHint}>Añade artículos desde la pestaña Carta</Text>
         </View>
       ) : (
         <>
@@ -421,7 +421,7 @@ export default function WaiterScreen() {
             <Text style={s.cartTotalAmt}>₱{cart.total.toFixed(2)}</Text>
           </View>
           {kitchenSent ? (
-            <View style={s.sentBanner}><Text style={s.sentText}>✓ Sent to Kitchen!</Text></View>
+            <View style={s.sentBanner}><Text style={s.sentText}>✓ ¡Enviado a cocina!</Text></View>
           ) : (
             <TouchableOpacity
               style={[s.sendBtn, sending && { opacity: 0.6 }]}
@@ -429,7 +429,7 @@ export default function WaiterScreen() {
               disabled={sending}>
               {sending
                 ? <ActivityIndicator color="#111" size="small" />
-                : <Text style={s.sendBtnText}>Send to Kitchen</Text>}
+                : <Text style={s.sendBtnText}>Enviar a cocina</Text>}
             </TouchableOpacity>
           )}
         </>
@@ -440,11 +440,11 @@ export default function WaiterScreen() {
   const ordersContent = (
     <ScrollView contentContainerStyle={{ padding: 12, gap: 10, paddingBottom: 12 + insets.bottom }}>
       {!selectedSession ? (
-        <Text style={s.emptyText}>No active session</Text>
+        <Text style={s.emptyText}>Sin sesión activa</Text>
       ) : ordersLoading ? (
         <ActivityIndicator color="#e8b04b" style={{ marginTop: 32 }} />
       ) : orders.filter((o) => !['SERVED', 'CANCELLED'].includes(o.status)).length === 0 ? (
-        <Text style={s.emptyText}>No active orders</Text>
+        <Text style={s.emptyText}>Sin pedidos activos</Text>
       ) : (
         orders
           .filter((o) => !['SERVED', 'CANCELLED'].includes(o.status))
@@ -477,7 +477,7 @@ export default function WaiterScreen() {
                   {order.status === 'READY' && (
                     <TouchableOpacity style={s.serveBtn}
                       onPress={() => handleServeItem(order.id, item.id)}>
-                      <Text style={s.serveBtnText}>Served</Text>
+                      <Text style={s.serveBtnText}>Servido</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -506,7 +506,7 @@ export default function WaiterScreen() {
         contentContainerStyle={{ gap: 8, paddingHorizontal: 12, paddingVertical: 8, alignItems: 'center' }}>
         <TouchableOpacity style={[s.catChip, selectedCatId === null && s.catChipActive]}
           onPress={() => setSelectedCatId(null)}>
-          <Text style={[s.catChipText, selectedCatId === null && s.catChipTextActive]}>All</Text>
+          <Text style={[s.catChipText, selectedCatId === null && s.catChipTextActive]}>Todo</Text>
         </TouchableOpacity>
         {parentCats.map((cat) => (
           <TouchableOpacity key={cat.id}
@@ -556,14 +556,14 @@ export default function WaiterScreen() {
                       }
                     }}>
                     <Text style={s.addBtnText}>
-                      {cartQty > 0 ? `${cartQty} ✓` : '+ Add'}
+                      {cartQty > 0 ? `${cartQty} ✓` : '+ Añadir'}
                     </Text>
                   </TouchableOpacity>
                 </View>
               </View>
             );
           }}
-          ListEmptyComponent={<Text style={s.emptyText}>No items found</Text>}
+          ListEmptyComponent={<Text style={s.emptyText}>Sin artículos</Text>}
         />
       )}
     </View>
@@ -574,40 +574,40 @@ export default function WaiterScreen() {
       {calledIds.has(selectedTable?.id ?? -1) && (
         <TouchableOpacity style={s.dismissBtn}
           onPress={() => setCalls((prev) => prev.filter((c) => c.tableId !== selectedTable?.id))}>
-          <Text style={s.dismissBtnText}>🔔 Dismiss Call Alert</Text>
+          <Text style={s.dismissBtnText}>🔔 Descartar aviso</Text>
         </TouchableOpacity>
       )}
 
       {!selectedSession ? (
         <>
-          <Text style={s.actionInfo}>No active session for {selectedTable?.label}</Text>
+          <Text style={s.actionInfo}>Sin sesión activa para {selectedTable?.label}</Text>
           <TouchableOpacity
             style={[s.actionBtn, s.actionBtnGreen, activating && { opacity: 0.6 }]}
             onPress={handleActivate}
             disabled={activating}>
             {activating
               ? <ActivityIndicator color="#111" size="small" />
-              : <Text style={[s.actionBtnText, { color: '#111' }]}>Activate Table</Text>}
+              : <Text style={[s.actionBtnText, { color: '#111' }]}>Activar mesa</Text>}
           </TouchableOpacity>
         </>
       ) : (
         <>
           <Text style={s.actionInfo}>Session #{selectedSession.id} · {selectedTable?.label}</Text>
           <TouchableOpacity style={s.actionBtn} onPress={handleShowPin}>
-            <Text style={s.actionBtnText}>Show PIN Code</Text>
+            <Text style={s.actionBtnText}>Mostrar PIN</Text>
           </TouchableOpacity>
           {!showCloseConfirm ? (
             <TouchableOpacity style={[s.actionBtn, s.actionBtnRed]}
               onPress={() => setShowCloseConfirm(true)}>
-              <Text style={[s.actionBtnText, s.actionBtnTextRed]}>Close Session</Text>
+              <Text style={[s.actionBtnText, s.actionBtnTextRed]}>Cerrar sesión</Text>
             </TouchableOpacity>
           ) : (
             <View style={s.confirmBox}>
-              <Text style={s.confirmText}>Close session? This cannot be undone.</Text>
+              <Text style={s.confirmText}>¿Cerrar sesión? Esta acción no se puede deshacer.</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <TouchableOpacity style={[s.actionBtn, { flex: 1 }]}
                   onPress={() => setShowCloseConfirm(false)}>
-                  <Text style={s.actionBtnText}>Cancel</Text>
+                  <Text style={s.actionBtnText}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[s.actionBtn, s.actionBtnRed, { flex: 1 }, closing && { opacity: 0.6 }]}
@@ -615,7 +615,7 @@ export default function WaiterScreen() {
                   disabled={closing}>
                   {closing
                     ? <ActivityIndicator color="#ff453a" size="small" />
-                    : <Text style={[s.actionBtnText, s.actionBtnTextRed]}>Confirm</Text>}
+                    : <Text style={[s.actionBtnText, s.actionBtnTextRed]}>Confirmar</Text>}
                 </TouchableOpacity>
               </View>
             </View>
@@ -625,7 +625,7 @@ export default function WaiterScreen() {
 
       {activatedPin && (
         <View style={s.pinBox}>
-          <Text style={s.pinLabel}>Activation PIN</Text>
+          <Text style={s.pinLabel}>PIN de activación</Text>
           <Text style={s.pinCode}>{activatedPin}</Text>
         </View>
       )}
@@ -634,10 +634,10 @@ export default function WaiterScreen() {
 
   const cartBadge = (cart?.items.length ?? 0) > 0 ? cart!.items.length : null;
   const tabLabels: Record<PanelTab, string> = {
-    cart: `Cart${cartBadge ? ` (${cartBadge})` : ''}`,
-    orders: 'Orders',
-    menu: 'Menu',
-    actions: 'Actions',
+    cart: `Pedido${cartBadge ? ` (${cartBadge})` : ''}`,
+    orders: 'Comanda',
+    menu: 'Carta',
+    actions: 'Acciones',
   };
 
   const panelContent = (
@@ -672,7 +672,7 @@ export default function WaiterScreen() {
       <View style={s.modalOverlay}>
         <View style={s.modalBox}>
           <Text style={s.modalTitle}>{variationItem.name}</Text>
-          <Text style={s.modalSub}>Choose a variation</Text>
+          <Text style={s.modalSub}>Elige una variación</Text>
           {variationItem.variations.map((v) => (
             <TouchableOpacity key={v.id} style={s.varRow}
               onPress={() => handleAddToCart(variationItem, v)}>
@@ -681,7 +681,7 @@ export default function WaiterScreen() {
             </TouchableOpacity>
           ))}
           <TouchableOpacity style={s.modalCancel} onPress={() => setVariationItem(null)}>
-            <Text style={s.modalCancelText}>Cancel</Text>
+            <Text style={s.modalCancelText}>Cancelar</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -692,15 +692,15 @@ export default function WaiterScreen() {
     <View style={s.header}>
       {canGoBack
         ? <TouchableOpacity onPress={() => router.replace('/role-select')}>
-            <Text style={s.back}>← Back</Text>
+            <Text style={s.back}>← Atrás</Text>
           </TouchableOpacity>
         : <View style={{ width: 48 }} />}
-      <Text style={s.headerTitle}>Floor</Text>
+      <Text style={s.headerTitle}>Sala</Text>
       <View style={s.headerRight}>
         {calls.length > 0 && (
           <View style={s.callBadge}><Text style={s.callBadgeText}>🔔 {calls.length}</Text></View>
         )}
-        <TouchableOpacity onPress={handleLogout}><Text style={s.logout}>Log Out</Text></TouchableOpacity>
+        <TouchableOpacity onPress={handleLogout}><Text style={s.logout}>Salir</Text></TouchableOpacity>
       </View>
     </View>
   );
@@ -718,7 +718,7 @@ export default function WaiterScreen() {
           <View style={[s.rightPane, { flex: 0.42 }]}>
             {panelOpen ? panelContent : (
               <View style={s.panelIdle}>
-                <Text style={s.panelIdleText}>Tap a table to open it</Text>
+                <Text style={s.panelIdleText}>Toca una mesa para abrirla</Text>
               </View>
             )}
           </View>

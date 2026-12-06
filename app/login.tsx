@@ -110,7 +110,7 @@ export default function LoginScreen() {
       setUser(user);
       routeByRole(user.role);
     } catch {
-      setError('Invalid credentials. Try again.');
+      setError('Credenciales incorrectas. Inténtalo de nuevo.');
     } finally {
       setLoading(false);
     }
@@ -120,7 +120,7 @@ export default function LoginScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <Text style={styles.logo}>TAKAO</Text>
-        <Text style={styles.subtitle}>Who's logging in?</Text>
+        <Text style={styles.subtitle}>¿Quién inicia sesión?</Text>
 
         {loadingProfiles ? (
           <ActivityIndicator color="#e8b04b" size="large" style={{ marginTop: 48 }} />
@@ -166,7 +166,7 @@ export default function LoginScreen() {
             setError('');
           }}
         >
-          <Text style={styles.adminLinkText}>Admin Login</Text>
+          <Text style={styles.adminLinkText}>Acceso Admin</Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
@@ -183,7 +183,7 @@ export default function LoginScreen() {
             setError('');
           }}
         >
-          <Text style={styles.backBtnText}>← Back</Text>
+          <Text style={styles.backBtnText}>← Atrás</Text>
         </TouchableOpacity>
 
         {selected!.photo ? (
@@ -194,7 +194,7 @@ export default function LoginScreen() {
           </View>
         )}
         <Text style={styles.selectedName}>{selected!.name}</Text>
-        <Text style={styles.pinLabel}>Enter PIN</Text>
+        <Text style={styles.pinLabel}>Introduce PIN</Text>
 
         <View style={styles.pinDots}>
           {[0, 1, 2, 3].map((i) => (
@@ -245,16 +245,16 @@ export default function LoginScreen() {
             setError('');
           }}
         >
-          <Text style={styles.backBtnText}>← Back</Text>
+          <Text style={styles.backBtnText}>← Atrás</Text>
         </TouchableOpacity>
 
         <View style={styles.adminCard}>
           <Text style={styles.logo}>TAKAO</Text>
-          <Text style={styles.subtitle}>Admin Login</Text>
+          <Text style={styles.subtitle}>Acceso Admin</Text>
 
           <TextInput
             style={styles.input}
-            placeholder="Email"
+            placeholder="Correo electrónico"
             placeholderTextColor="#999"
             autoCapitalize="none"
             keyboardType="email-address"
@@ -263,7 +263,7 @@ export default function LoginScreen() {
           />
           <TextInput
             style={styles.input}
-            placeholder="Password"
+            placeholder="Contraseña"
             placeholderTextColor="#999"
             secureTextEntry
             value={password}
@@ -276,7 +276,7 @@ export default function LoginScreen() {
             {loading ? (
               <ActivityIndicator color="#111" />
             ) : (
-              <Text style={styles.buttonText}>Log In</Text>
+              <Text style={styles.buttonText}>Entrar</Text>
             )}
           </TouchableOpacity>
         </View>
