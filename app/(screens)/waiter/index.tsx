@@ -45,7 +45,7 @@ export default function WaiterScreen() {
   const insets = useSafeAreaInsets();
   const isTablet = SW >= 700;
   const canGoBack = user?.role === 'ADMIN' || user?.role === 'MANAGER';
-  const PANEL_H = SH * 0.74;
+  const PANEL_H = SH;
   const slideAnim = useRef(new Animated.Value(SH)).current;
 
   // Floor
@@ -736,7 +736,7 @@ export default function WaiterScreen() {
       {floorCanvas}
       {panelOpen && <TouchableOpacity style={s.backdrop} activeOpacity={1} onPress={closePanel} />}
       {panelOpen && (
-        <Animated.View style={[s.panel, { height: PANEL_H, transform: [{ translateY: slideAnim }] }]}>
+        <Animated.View style={[s.panel, { transform: [{ translateY: slideAnim }] }]}>
           {panelContent}
         </Animated.View>
       )}
@@ -798,10 +798,8 @@ const s = StyleSheet.create({
   // Panel (phone bottom sheet)
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.6)' },
   panel: {
-    position: 'absolute', bottom: 0, left: 0, right: 0,
-    backgroundColor: '#1c1c1e', borderTopLeftRadius: 18, borderTopRightRadius: 18,
-    borderTopWidth: 1, borderTopColor: '#2c2c2e',
-    shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.35, shadowRadius: 16, elevation: 24,
+    position: 'absolute', top: 0, bottom: 0, left: 0, right: 0,
+    backgroundColor: '#1c1c1e',
   },
   panelHeader: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
