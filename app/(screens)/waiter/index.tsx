@@ -130,6 +130,32 @@ export default function WaiterScreen() {
     return true;
   });
 
+  type MenuListRow =
+    | { type: 'header'; category: string; key: string }
+    | { type: 'item'; item: MenuItem; key: string };
+
+  const menuListData: MenuListRow[] = (() => {
+    if (selectedCatId !== null || menuSearch.trim()) {
+      return filteredMenu.map((item) => ({ type: 'item' as const, item, key: String(item.id) }));
+    }
+    const groups = new Map<string, MenuItem[]>();
+    for (const item of filteredMenu) {
+      const cat = item.categoryName ?? 'Other';
+      if (!groups.has(cat)) groups.set(cat, []);
+      groups.get(cat)!.push(item);
+    }
+    const rows: MenuListRow[] = [];
+    Array.from(groups.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .forEach(([category, items]) => {
+        rows.push({ type: 'header', category, key: `h-${category}` });
+        items
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .forEach((item) => rows.push({ type: 'item', item, key: String(item.id) }));
+      });
+    return rows;
+  })();
+
   // ── Panel ──────────────────────────────────────────────────────────────────
   async function openTable(table: RestaurantTable) {
     if (!isTablet) {
@@ -496,21 +522,25 @@ export default function WaiterScreen() {
         <ActivityIndicator color="#e8b04b" style={{ marginTop: 32 }} />
       ) : (
         <FlatList
-          data={filteredMenu}
-          keyExtractor={(item) => String(item.id)}
+          data={menuListData}
+          keyExtractor={(row) => row.key}
           contentContainerStyle={{ padding: 12, gap: 8, paddingBottom: 12 + insets.bottom }}
           keyboardShouldPersistTaps="handled"
-          renderItem={({ item }) => {
+          renderItem={({ item: row }) => {
+            if (row.type === 'header') {
+              return <Text style={s.menuCatHeader}>{row.category}</Text>;
+            }
+            const { item } = row;
             const cartQty = cart?.items
               .filter((c) => c.menuItemId === item.id)
-              .reduce((s, c) => s + c.quantity, 0) ?? 0;
+              .reduce((sum, c) => sum + c.quantity, 0) ?? 0;
             return (
               <View style={s.menuItem}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.menuItemName}>{item.name}</Text>
-                  {item.categoryName ? (
-                    <Text style={s.menuItemCat}>{item.categoryName}</Text>
-                  ) : null}
+                  {selectedCatId === null && item.categoryName ? null : (
+                    item.categoryName ? <Text style={s.menuItemCat}>{item.categoryName}</Text> : null
+                  )}
                 </View>
                 <View style={s.menuItemRight}>
                   <Text style={s.menuItemPrice}>₱{item.price.toFixed(2)}</Text>
@@ -871,6 +901,11 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: '#111', borderRadius: 10, padding: 12,
     borderWidth: 1, borderColor: '#2c2c2e',
+  },
+  menuCatHeader: {
+    color: '#555', fontSize: 11, fontWeight: '800', letterSpacing: 1,
+    textTransform: 'uppercase', paddingTop: 8, paddingBottom: 4,
+    borderBottomWidth: 1, borderBottomColor: '#2c2c2e', marginBottom: 2,
   },
   menuItemName: { color: '#fff', fontSize: 14, fontWeight: '600' },
   menuItemCat: { color: '#555', fontSize: 12, marginTop: 2 },
