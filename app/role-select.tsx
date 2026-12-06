@@ -5,14 +5,15 @@ import { logout } from '../services/auth.service';
 
 type RoleOption = {
   label: string;
-  route: '/(screens)/waiter' | '/(screens)/cashier' | '/(screens)/kds';
+  route: '/(screens)/waiter' | '/(screens)/cashier' | '/(screens)/kds' | '/(screens)/admin';
   color: string;
 };
 
 const ROLE_OPTIONS: RoleOption[] = [
-  { label: 'Waiter', route: '/(screens)/waiter', color: '#4a9eff' },
-  { label: 'Cashier', route: '/(screens)/cashier', color: '#50c878' },
-  { label: 'KDS', route: '/(screens)/kds', color: '#ff6b35' },
+  { label: 'Waiter',       route: '/(screens)/waiter',  color: '#4a9eff' },
+  { label: 'Cashier',      route: '/(screens)/cashier', color: '#50c878' },
+  { label: 'KDS',          route: '/(screens)/kds',     color: '#ff6b35' },
+  { label: 'Admin Panel',  route: '/(screens)/admin',   color: '#e8b04b' },
 ];
 
 export default function RoleSelectScreen() {

@@ -126,6 +126,66 @@ export interface PaymentResponse {
   customerName?: string | null;
 }
 
+// ── Admin types ───────────────────────────────────────────────────────────────
+
+export interface AnalyticsSummary {
+  date: string; revenue: number; paymentCount: number; avgTicket: number;
+  orderCount: number; dineInCount: number; takeawayCount: number;
+  deliveryCount: number; reservationCovers: number; noShows: number;
+}
+
+export interface TopItem {
+  menuItemId: number; name: string; variation: string | null;
+  quantity: number; revenue: number;
+}
+
+export interface Reservation {
+  id: number; customerName: string; customerPhone: string;
+  customerEmail: string | null; date: string; time: string;
+  partySize: number; seatingPreference: string | null; notes: string | null;
+  tableId: number | null; tableLabel: string | null;
+  status: string; createdAt: any; confirmedAt: any;
+}
+
+export interface Staff {
+  id: number; name: string; role: string; active: boolean; photo: string | null;
+}
+
+export interface StockItem {
+  ingredientId: number; name: string; unit: string;
+  quantityOnHand: number; alertThreshold: number; costPerUnit: number; lowStock: boolean;
+}
+
+export interface ShoppingListItem {
+  ingredientId: number; name: string; unit: string;
+  quantityOnHand: number; alertThreshold: number; needed: number;
+}
+
+export interface StockMovement {
+  id: number; ingredientId: number; ingredientName: string;
+  type: string; quantity: number; note: string | null; createdAt: any;
+}
+
+export interface AppccLog {
+  id: number; date: string; logType: string; description: string;
+  value: number | null; unit: string | null; recordedBy: string | null;
+  status: string; recordedAt: any;
+}
+
+export interface SystemConfig {
+  businessName: string | null; address: string | null; cifNif: string | null;
+  ivaRate: number | null; ivaLabel: string | null; currencyCode: string | null;
+  receiptFooter: string | null; rgpdText: string | null; logoData: string | null;
+}
+
+export interface TelegramStatus {
+  configured: boolean; botUsername: string | null; linkedCount: number;
+}
+
+export interface TelegramLink {
+  id: number; chatId: number; staffName: string; verified: boolean;
+}
+
 export interface Bill {
   sessionId?: number | null;
   takeawayOrderId?: number | null;
