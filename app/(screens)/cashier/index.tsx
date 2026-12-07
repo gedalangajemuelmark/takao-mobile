@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ActivityIndicator,
   ScrollView, Animated, TextInput, KeyboardAvoidingView, Platform,
-  useWindowDimensions,
+  useWindowDimensions, Modal, Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -12,6 +12,7 @@ import { getDineInBills, getTakeawayBills, processPayment } from '../../../servi
 import { getTables, getFloorElements } from '../../../services/waiter.service';
 import { getActiveSessions, activateSession, closeSession } from '../../../services/session.service';
 import { useStompSubscription } from '../../../hooks/useStompSubscription';
+import { bridgeService, sendToPrinter, PrintJob } from '../../../services/bridge.service';
 import { Bill, FloorElement, Order, PaymentResponse, RestaurantTable, TableSession } from '../../../types/api';
 
 type MainTab   = 'floor' | 'takeaway';
@@ -60,6 +61,12 @@ export default function CashierScreen() {
   const [paying, setPaying]         = useState(false);
   const [payError, setPayError]     = useState('');
   const [receipt, setReceipt]       = useState<PaymentResponse | null>(null);
+
+  // Bridge
+  const [bridgeActive, setBridgeActive]     = useState(false);
+  const [bridgeLoading, setBridgeLoading]   = useState(false);
+  const [bridgeError, setBridgeError]       = useState('');
+  const [showBridgeModal, setShowBridgeModal] = useState(false);
 
   // Table activation / close
   const [activating, setActivating]         = useState(false);
@@ -244,8 +251,33 @@ export default function CashierScreen() {
   }
 
   async function handleLogout() {
+    if (bridgeActive) bridgeService.stop();
     await logout(); setUser(null); router.replace('/login');
   }
+
+  async function toggleBridge() {
+    if (bridgeLoading) return;
+    setBridgeLoading(true);
+    setBridgeError('');
+    try {
+      if (bridgeActive) {
+        bridgeService.stop();
+        setBridgeActive(false);
+      } else {
+        await bridgeService.start();
+        setBridgeActive(true);
+      }
+    } catch (e: any) {
+      setBridgeError(e?.message ?? 'No se pudo iniciar el bridge');
+    } finally {
+      setBridgeLoading(false);
+    }
+  }
+
+  const handleKitchenPrint = useCallback((job: PrintJob) => {
+    if (bridgeService.running) sendToPrinter(job);
+  }, []);
+  useStompSubscription('/topic/kitchen/print', handleKitchenPrint);
 
   // ── Floor canvas ───────────────────────────────────────────────────────────
   const floorCanvas = (
@@ -612,7 +644,42 @@ export default function CashierScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Bridge status bar */}
+      <TouchableOpacity style={s.bridgeBar} onPress={() => setShowBridgeModal(true)}>
+        <View style={[s.bridgeDot, { backgroundColor: bridgeActive ? '#30d158' : '#3a3a3c' }]} />
+        <Text style={[s.bridgeBarText, { color: bridgeActive ? '#30d158' : '#555' }]}>
+          {bridgeActive ? 'Bridge activo · Puerto 9090' : 'Bridge inactivo'}
+        </Text>
+        <Text style={s.bridgeBarCaret}>⚙</Text>
+      </TouchableOpacity>
+
       {mainTab === 'floor' ? floorView : takeawayView}
+
+      {/* Bridge settings modal */}
+      <Modal visible={showBridgeModal} transparent animationType="fade" onRequestClose={() => setShowBridgeModal(false)}>
+        <TouchableOpacity style={s.modalOverlay} activeOpacity={1} onPress={() => setShowBridgeModal(false)}>
+          <View style={s.bridgeModal} onStartShouldSetResponder={() => true}>
+            <Text style={s.bridgeModalTitle}>Bridge de Impresión</Text>
+            <Text style={s.bridgeModalSub}>
+              Cuando el bridge está activo, esta tablet actúa como servidor de impresión en el puerto 9090. Configura la URL del bridge en los demás dispositivos con la IP estática de esta tablet.
+            </Text>
+            {!!bridgeError && <Text style={s.bridgeModalError}>{bridgeError}</Text>}
+            <TouchableOpacity
+              style={[s.bridgeToggleBtn, bridgeActive && s.bridgeToggleBtnActive, bridgeLoading && { opacity: 0.6 }]}
+              onPress={toggleBridge}
+              disabled={bridgeLoading}>
+              {bridgeLoading
+                ? <ActivityIndicator color={bridgeActive ? '#ff453a' : '#111'} />
+                : <Text style={[s.bridgeToggleBtnText, bridgeActive && { color: '#ff453a' }]}>
+                    {bridgeActive ? 'Detener bridge' : 'Iniciar bridge'}
+                  </Text>}
+            </TouchableOpacity>
+            <TouchableOpacity style={s.bridgeModalClose} onPress={() => setShowBridgeModal(false)}>
+              <Text style={s.bridgeModalCloseText}>Cerrar</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
 
       {/* Phone bottom sheet */}
       {!isTablet && panelOpen && (
@@ -795,6 +862,32 @@ const s = StyleSheet.create({
   },
   confirmBtnRed: { backgroundColor: '#1a0a0a', borderColor: '#ff453a' },
   confirmBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+
+  // Bridge
+  bridgeBar: {
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 7,
+    backgroundColor: '#161618', borderBottomWidth: 1, borderBottomColor: '#2c2c2e', gap: 8,
+  },
+  bridgeDot: { width: 8, height: 8, borderRadius: 4 },
+  bridgeBarText: { flex: 1, fontSize: 12 },
+  bridgeBarCaret: { color: '#444', fontSize: 14 },
+  modalOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center', alignItems: 'center', padding: 24,
+  },
+  bridgeModal: {
+    width: '100%', backgroundColor: '#1c1c1e', borderRadius: 16, padding: 24, gap: 14,
+  },
+  bridgeModalTitle: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  bridgeModalSub: { color: '#888', fontSize: 13, lineHeight: 20 },
+  bridgeModalError: { color: '#ff453a', fontSize: 13 },
+  bridgeToggleBtn: {
+    backgroundColor: '#30d158', borderRadius: 10, paddingVertical: 14, alignItems: 'center',
+  },
+  bridgeToggleBtnActive: { backgroundColor: '#1a0a0a', borderWidth: 1, borderColor: '#ff453a' },
+  bridgeToggleBtnText: { color: '#111', fontWeight: '700', fontSize: 15 },
+  bridgeModalClose: { paddingVertical: 10, alignItems: 'center' },
+  bridgeModalCloseText: { color: '#555', fontSize: 14 },
 
   // Empty state
   emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center' },
