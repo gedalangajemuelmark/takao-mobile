@@ -18,6 +18,8 @@ import { getCategories, getMenuItems } from '../../../services/menu.service';
 import { addToCart, sendToKitchen } from '../../../services/cart.service';
 import { useStompSubscription } from '../../../hooks/useStompSubscription';
 import { bridgeService, sendToPrinter, PrintJob } from '../../../services/bridge.service';
+import { openCashDrawer } from '../../../services/escpos.service';
+import * as SecureStore from 'expo-secure-store';
 import {
   Bill, FloorElement, Order, PaymentResponse, RestaurantTable,
   TableSession, Category, MenuItem, MenuItemVariation,
@@ -141,6 +143,7 @@ export default function CashierScreen() {
   const [bridgeLoading,     setBridgeLoading]     = useState(false);
   const [bridgeError,       setBridgeError]       = useState('');
   const [showBridgeModal,   setShowBridgeModal]   = useState(false);
+  const [printerIp,         setPrinterIp]         = useState('');
 
   // ── Bottom sheet (phone) ───────────────────────────────────────────
   const PANEL_H = SH * 0.76;
@@ -191,7 +194,10 @@ export default function CashierScreen() {
     }
   }
 
-  useEffect(() => { fetchAll(); loadMenu(); }, []);
+  useEffect(() => {
+    fetchAll(); loadMenu();
+    SecureStore.getItemAsync('printer_ip').then(v => { if (v) setPrinterIp(v); });
+  }, []);
 
   // ── WebSocket updates ──────────────────────────────────────────────
 
@@ -664,6 +670,11 @@ export default function CashierScreen() {
     } catch (e: any) {
       setBridgeError(e?.message ?? 'Error al iniciar el bridge');
     } finally { setBridgeLoading(false); }
+  }
+
+  function kickDrawer() {
+    if (!printerIp.trim()) return;
+    sendToPrinter({ printerIp: printerIp.trim(), data: openCashDrawer() });
   }
 
   async function handleLogout() {
@@ -1382,6 +1393,11 @@ export default function CashierScreen() {
               <Text style={s.newOrderBtnText}>+ Para llevar</Text>
             </TouchableOpacity>
           )}
+          {!!printerIp.trim() && (
+            <TouchableOpacity style={s.drawerBtn} onPress={kickDrawer}>
+              <Text style={s.drawerBtnText}>⊟ Cajón</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity onPress={() => setShowBridgeModal(true)}>
             <View style={[s.bridgeDotSmall, { backgroundColor: bridgeActive ? '#30d158' : '#3a3a3c' }]} />
           </TouchableOpacity>
@@ -1460,9 +1476,19 @@ export default function CashierScreen() {
         <TouchableOpacity style={s.modalOverlay} activeOpacity={1} onPress={() => setShowBridgeModal(false)}>
           <View style={s.modalBox} onStartShouldSetResponder={() => true}>
             <Text style={s.modalTitle}>Bridge de Impresión</Text>
-            <Text style={{ color: '#888', fontSize: 13, lineHeight: 20, marginBottom: 8 }}>
+            <Text style={{ color: '#888', fontSize: 13, lineHeight: 20, marginBottom: 12 }}>
               Cuando el bridge está activo, esta tablet actúa como servidor de impresión en el puerto 9090.
             </Text>
+            <Text style={{ color: '#aaa', fontSize: 12, marginBottom: 4 }}>IP de impresora (recibos)</Text>
+            <TextInput
+              style={[s.modalInput, { marginBottom: 12 }]}
+              placeholder="192.168.1.100"
+              placeholderTextColor="#555"
+              keyboardType="numeric"
+              value={printerIp}
+              onChangeText={setPrinterIp}
+              onBlur={() => SecureStore.setItemAsync('printer_ip', printerIp.trim())}
+            />
             {!!bridgeError && <Text style={s.errorText}>{bridgeError}</Text>}
             <TouchableOpacity
               style={[s.payBtn, bridgeActive && { backgroundColor: '#1a0a0a', borderWidth: 1, borderColor: '#ff453a' }, bridgeLoading && { opacity: 0.6 }]}
@@ -1499,6 +1525,8 @@ const s = StyleSheet.create({
   logout:         { color: '#555', fontSize: 13 },
   newOrderBtn:    { backgroundColor: '#1c2030', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: '#40485e' },
   newOrderBtnText:{ color: '#e8b04b', fontSize: 12, fontWeight: '600' },
+  drawerBtn:      { backgroundColor: '#1c2030', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: '#40485e' },
+  drawerBtnText:  { color: '#ccc', fontSize: 12, fontWeight: '600' },
   bridgeDotSmall: { width: 8, height: 8, borderRadius: 4 },
 
   body:           { flex: 1 },

@@ -46,8 +46,9 @@ class EscPosBuilder {
   boldOff() { this.push(0x1B, 0x45, 0x00); }
   bigOn()   { this.push(0x1D, 0x21, 0x11); }
   bigOff()  { this.push(0x1D, 0x21, 0x00); }
-  cut()     { this.push(0x1D, 0x56, 66, 0); }
-  sep()     { this.str('================================\n'); }
+  cut()          { this.push(0x1D, 0x56, 66, 0); }
+  kickDrawer()   { this.push(0x1B, 0x70, 0x00, 0x19, 0xFA); } // ESC p — pulse pin 2
+  sep()          { this.str('================================\n'); }
 
   bigLabel(text: string): void {
     this.sep(); this.center(); this.bigOn();
@@ -62,6 +63,13 @@ class EscPosBuilder {
     bytes.forEach(b => { bin += String.fromCharCode(b); });
     return btoa(bin);
   }
+}
+
+export function openCashDrawer(): string {
+  const b = new EscPosBuilder();
+  b.reset(); b.kickDrawer();
+  const bytes = b.build();
+  return b.toBase64(bytes);
 }
 
 export function formatKitchenTicket(
