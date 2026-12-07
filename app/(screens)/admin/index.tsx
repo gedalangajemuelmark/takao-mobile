@@ -393,8 +393,8 @@ export default function AdminScreen() {
   // ── Render helpers ─────────────────────────────────────────────────────────
   const SummaryCard = ({ label, value, color = '#fff' }: { label: string; value: string; color?: string }) => (
     <View style={s.summaryCard}>
-      <Text style={[s.summaryValue, { color }]}>{value}</Text>
-      <Text style={s.summaryLabel}>{label}</Text>
+      <Text style={[s.summaryValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={s.summaryLabel} numberOfLines={2}>{label}</Text>
     </View>
   );
 
@@ -427,7 +427,7 @@ export default function AdminScreen() {
                 <View key={item.menuItemId} style={s.topItemRow}>
                   <Text style={s.topItemRank}>#{i + 1}</Text>
                   <View style={{ flex: 1 }}>
-                    <Text style={s.topItemName}>{item.name}{item.variation ? ` (${item.variation})` : ''}</Text>
+                    <Text style={s.topItemName} numberOfLines={2}>{item.name}{item.variation ? ` (${item.variation})` : ''}</Text>
                   </View>
                   <Text style={s.topItemQty}>{item.quantity}×</Text>
                   <Text style={s.topItemRev}>{fmt(item.revenue)}</Text>

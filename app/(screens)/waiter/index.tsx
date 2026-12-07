@@ -393,7 +393,7 @@ export default function WaiterScreen() {
           {cart.items.map((item) => (
             <View key={item.id} style={s.cartRow}>
               <View style={{ flex: 1 }}>
-                <Text style={s.cartItemName}>
+                <Text style={s.cartItemName} numberOfLines={2}>
                   {item.name}{item.variationName ? ` (${item.variationName})` : ''}
                 </Text>
                 {(item.modifications || item.specialRequest) ? (
@@ -465,7 +465,7 @@ export default function WaiterScreen() {
               {order.items.filter((it) => !it.served).map((item) => (
                 <View key={item.id} style={s.orderItem}>
                   <View style={{ flex: 1 }}>
-                    <Text style={s.orderItemName}>
+                    <Text style={s.orderItemName} numberOfLines={2}>
                       {item.quantity}× {item.name}{item.variationName ? ` (${item.variationName})` : ''}
                     </Text>
                     {(item.notes || item.modifications || item.specialRequest) && (
@@ -537,7 +537,7 @@ export default function WaiterScreen() {
             return (
               <View style={s.menuItem}>
                 <View style={{ flex: 1 }}>
-                  <Text style={s.menuItemName}>{item.name}</Text>
+                  <Text style={s.menuItemName} numberOfLines={2}>{item.name}</Text>
                   {selectedCatId === null && item.categoryName ? null : (
                     item.categoryName ? <Text style={s.menuItemCat}>{item.categoryName}</Text> : null
                   )}
@@ -764,7 +764,7 @@ const s = StyleSheet.create({
   // Call strip
   callStrip: {
     backgroundColor: '#1c1c1e', borderBottomWidth: 1, borderBottomColor: '#2c2c2e',
-    paddingVertical: 8, maxHeight: 52,
+    paddingVertical: 8, maxHeight: 68,
   },
   callChip: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
@@ -832,8 +832,8 @@ const s = StyleSheet.create({
   cartItemPrice: { color: '#888', fontSize: 13, marginTop: 4 },
   qtyControl: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   qtyBtn: {
-    width: 32, height: 32, borderRadius: 8, backgroundColor: '#2c2c2e',
-    justifyContent: 'center', alignItems: 'center',
+    width: 32, minHeight: 32, borderRadius: 8, backgroundColor: '#2c2c2e',
+    justifyContent: 'center', alignItems: 'center', paddingVertical: 4,
   },
   qtyBtnText: { color: '#fff', fontSize: 18, lineHeight: 22, fontWeight: '600' },
   qtyNum: { color: '#fff', fontSize: 15, fontWeight: '700', minWidth: 24, textAlign: 'center' },
@@ -887,7 +887,7 @@ const s = StyleSheet.create({
     backgroundColor: '#111', borderRadius: 10, borderWidth: 1, borderColor: '#2c2c2e',
     color: '#fff', fontSize: 14, paddingHorizontal: 12, paddingVertical: 9,
   },
-  catScroll: { backgroundColor: '#1c1c1e', maxHeight: 52, borderBottomWidth: 1, borderBottomColor: '#2c2c2e' },
+  catScroll: { backgroundColor: '#1c1c1e', maxHeight: 68, borderBottomWidth: 1, borderBottomColor: '#2c2c2e' },
   catChip: {
     paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20,
     backgroundColor: '#252528', borderWidth: 1, borderColor: '#2c2c2e',

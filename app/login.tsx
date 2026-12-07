@@ -412,11 +412,12 @@ const styles = StyleSheet.create({
   },
   numpadKey: {
     width: 72,
-    height: 72,
+    minHeight: 72,
     borderRadius: 36,
     backgroundColor: '#1c1c1e',
     justifyContent: 'center',
     alignItems: 'center',
+    paddingVertical: 8,
   },
   numpadKeyEmpty: {
     backgroundColor: 'transparent',
