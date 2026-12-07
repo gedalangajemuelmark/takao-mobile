@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ActivityIndicator,
   ScrollView, Animated, TextInput, KeyboardAvoidingView, Platform,
-  useWindowDimensions, Modal, FlatList, Alert,
+  useWindowDimensions, Modal, FlatList, Alert, Switch,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -18,7 +18,9 @@ import { getCategories, getMenuItems } from '../../../services/menu.service';
 import { addToCart, sendToKitchen } from '../../../services/cart.service';
 import { useStompSubscription } from '../../../hooks/useStompSubscription';
 import { bridgeService, sendToPrinter, PrintJob } from '../../../services/bridge.service';
-import { openCashDrawer } from '../../../services/escpos.service';
+import { openCashDrawer, formatReceipt, uint8ToBase64, ReceiptData } from '../../../services/escpos.service';
+import { getSettings } from '../../../services/settings.service';
+import { SystemConfig } from '../../../types/api';
 import * as SecureStore from 'expo-secure-store';
 import {
   Bill, FloorElement, Order, PaymentResponse, RestaurantTable,
@@ -51,6 +53,20 @@ interface SplitShare {
   paid: boolean;
   receipt?: PaymentResponse;
 }
+
+interface HWSettings {
+  printerIp: string;
+  autoPrintReceipt: boolean;
+  autoOpenDrawer: boolean;
+  receiptCopies: 1 | 2;
+}
+
+const DEFAULT_HW: HWSettings = {
+  printerIp: '',
+  autoPrintReceipt: false,
+  autoOpenDrawer: false,
+  receiptCopies: 1,
+};
 
 // ── Floor colour helpers ──────────────────────────────────────────────────────
 
@@ -143,7 +159,9 @@ export default function CashierScreen() {
   const [bridgeLoading,     setBridgeLoading]     = useState(false);
   const [bridgeError,       setBridgeError]       = useState('');
   const [showBridgeModal,   setShowBridgeModal]   = useState(false);
-  const [printerIp,         setPrinterIp]         = useState('');
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [hw,                setHw]                = useState<HWSettings>(DEFAULT_HW);
+  const [systemConfig,      setSystemConfig]      = useState<SystemConfig | null>(null);
 
   // ── Bottom sheet (phone) ───────────────────────────────────────────
   const PANEL_H = SH * 0.76;
@@ -196,7 +214,10 @@ export default function CashierScreen() {
 
   useEffect(() => {
     fetchAll(); loadMenu();
-    SecureStore.getItemAsync('printer_ip').then(v => { if (v) setPrinterIp(v); });
+    SecureStore.getItemAsync('cashier_hw').then(v => {
+      if (v) setHw({ ...DEFAULT_HW, ...JSON.parse(v) });
+    });
+    getSettings().then(setSystemConfig).catch(() => {});
   }, []);
 
   // ── WebSocket updates ──────────────────────────────────────────────
@@ -623,6 +644,8 @@ export default function CashierScreen() {
       );
       setSplits(updated);
       setLastReceipt(receipt);
+      if (hw.autoOpenDrawer && (payMethod === 'CASH' || payMethod === 'MIXED')) kickDrawer();
+      if (hw.autoPrintReceipt) printReceipt(receipt);
       const next = updated.findIndex((s, i) => i > splitIdx && !s.paid);
       if (next >= 0) {
         setSplitIdx(next);
@@ -672,9 +695,38 @@ export default function CashierScreen() {
     } finally { setBridgeLoading(false); }
   }
 
+  function saveHW(next: HWSettings) {
+    setHw(next);
+    SecureStore.setItemAsync('cashier_hw', JSON.stringify(next));
+  }
+
   function kickDrawer() {
-    if (!printerIp.trim()) return;
-    sendToPrinter({ printerIp: printerIp.trim(), data: openCashDrawer() });
+    if (!hw.printerIp.trim()) return;
+    sendToPrinter({ printerIp: hw.printerIp.trim(), data: openCashDrawer() });
+  }
+
+  function printReceipt(receipt: PaymentResponse) {
+    if (!hw.printerIp.trim()) return;
+    const data: ReceiptData = {
+      businessName:  systemConfig?.businessName ?? 'TAKAO',
+      tableLabel:    receipt.tableLabel ?? receipt.customerName ?? '-',
+      datetime:      new Date().toLocaleString('es-ES'),
+      items:         aggregatedBillItems.map(i => ({ name: i.name, quantity: i.quantity, price: i.price })),
+      subtotal:      receipt.total,
+      discountAmount: receipt.discountAmount > 0 ? receipt.discountAmount : undefined,
+      ivaRate:       systemConfig?.ivaRate ?? 10,
+      ivaLabel:      systemConfig?.ivaLabel ?? 'IVA 10%',
+      method:        receipt.method,
+      cashTendered:  receipt.cashAmount,
+      changeAmount:  receipt.changeAmount,
+      receiptFooter: systemConfig?.receiptFooter ?? undefined,
+      receiptNumber: receipt.receiptNumber,
+    };
+    const bytes = formatReceipt(data);
+    const b64   = uint8ToBase64(bytes);
+    for (let i = 0; i < hw.receiptCopies; i++) {
+      sendToPrinter({ printerIp: hw.printerIp.trim(), data: b64 });
+    }
   }
 
   async function handleLogout() {
@@ -1393,11 +1445,14 @@ export default function CashierScreen() {
               <Text style={s.newOrderBtnText}>+ Para llevar</Text>
             </TouchableOpacity>
           )}
-          {!!printerIp.trim() && (
+          {!!hw.printerIp.trim() && (
             <TouchableOpacity style={s.drawerBtn} onPress={kickDrawer}>
               <Text style={s.drawerBtnText}>⊟ Cajón</Text>
             </TouchableOpacity>
           )}
+          <TouchableOpacity onPress={() => setShowSettingsModal(true)}>
+            <Text style={s.settingsIcon}>⚙</Text>
+          </TouchableOpacity>
           <TouchableOpacity onPress={() => setShowBridgeModal(true)}>
             <View style={[s.bridgeDotSmall, { backgroundColor: bridgeActive ? '#30d158' : '#3a3a3c' }]} />
           </TouchableOpacity>
@@ -1479,16 +1534,6 @@ export default function CashierScreen() {
             <Text style={{ color: '#888', fontSize: 13, lineHeight: 20, marginBottom: 12 }}>
               Cuando el bridge está activo, esta tablet actúa como servidor de impresión en el puerto 9090.
             </Text>
-            <Text style={{ color: '#aaa', fontSize: 12, marginBottom: 4 }}>IP de impresora (recibos)</Text>
-            <TextInput
-              style={[s.modalInput, { marginBottom: 12 }]}
-              placeholder="192.168.1.100"
-              placeholderTextColor="#555"
-              keyboardType="numeric"
-              value={printerIp}
-              onChangeText={setPrinterIp}
-              onBlur={() => SecureStore.setItemAsync('printer_ip', printerIp.trim())}
-            />
             {!!bridgeError && <Text style={s.errorText}>{bridgeError}</Text>}
             <TouchableOpacity
               style={[s.payBtn, bridgeActive && { backgroundColor: '#1a0a0a', borderWidth: 1, borderColor: '#ff453a' }, bridgeLoading && { opacity: 0.6 }]}
@@ -1501,6 +1546,70 @@ export default function CashierScreen() {
                   </Text>}
             </TouchableOpacity>
             <TouchableOpacity style={{ marginTop: 12, alignItems: 'center' }} onPress={() => setShowBridgeModal(false)}>
+              <Text style={{ color: '#555', fontSize: 14 }}>Cerrar</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Settings modal */}
+      <Modal visible={showSettingsModal} transparent animationType="fade" onRequestClose={() => setShowSettingsModal(false)}>
+        <TouchableOpacity style={s.modalOverlay} activeOpacity={1} onPress={() => setShowSettingsModal(false)}>
+          <View style={s.modalBox} onStartShouldSetResponder={() => true}>
+            <Text style={s.modalTitle}>Configuración de hardware</Text>
+
+            <Text style={s.settingsSectionLabel}>Impresora de recibos</Text>
+            <TextInput
+              style={[s.modalInput, { marginBottom: 16 }]}
+              placeholder="IP de la impresora (ej. 192.168.1.100)"
+              placeholderTextColor="#555"
+              keyboardType="numeric"
+              value={hw.printerIp}
+              onChangeText={v => saveHW({ ...hw, printerIp: v })}
+            />
+
+            <View style={s.settingsRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.settingsRowLabel}>Imprimir recibo automáticamente</Text>
+                <Text style={s.settingsRowSub}>Al confirmar cada pago</Text>
+              </View>
+              <Switch
+                value={hw.autoPrintReceipt}
+                onValueChange={v => saveHW({ ...hw, autoPrintReceipt: v })}
+                trackColor={{ false: '#3a3a3c', true: '#1a4a2a' }}
+                thumbColor={hw.autoPrintReceipt ? '#30d158' : '#888'}
+              />
+            </View>
+
+            <View style={s.settingsRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.settingsRowLabel}>Abrir cajón automáticamente</Text>
+                <Text style={s.settingsRowSub}>En pagos en efectivo o mixtos</Text>
+              </View>
+              <Switch
+                value={hw.autoOpenDrawer}
+                onValueChange={v => saveHW({ ...hw, autoOpenDrawer: v })}
+                trackColor={{ false: '#3a3a3c', true: '#1a4a2a' }}
+                thumbColor={hw.autoOpenDrawer ? '#30d158' : '#888'}
+              />
+            </View>
+
+            <View style={s.settingsRow}>
+              <Text style={[s.settingsRowLabel, { flex: 1 }]}>Copias de recibo</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {([1, 2] as const).map(n => (
+                  <TouchableOpacity
+                    key={n}
+                    style={[s.copiesBtn, hw.receiptCopies === n && s.copiesBtnActive]}
+                    onPress={() => saveHW({ ...hw, receiptCopies: n })}
+                  >
+                    <Text style={[s.copiesBtnText, hw.receiptCopies === n && s.copiesBtnTextActive]}>{n}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            <TouchableOpacity style={{ marginTop: 16, alignItems: 'center' }} onPress={() => setShowSettingsModal(false)}>
               <Text style={{ color: '#555', fontSize: 14 }}>Cerrar</Text>
             </TouchableOpacity>
           </View>
@@ -1527,6 +1636,15 @@ const s = StyleSheet.create({
   newOrderBtnText:{ color: '#e8b04b', fontSize: 12, fontWeight: '600' },
   drawerBtn:      { backgroundColor: '#1c2030', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: '#40485e' },
   drawerBtnText:  { color: '#ccc', fontSize: 12, fontWeight: '600' },
+  settingsIcon:   { color: '#888', fontSize: 18, paddingHorizontal: 4 },
+  settingsSectionLabel: { color: '#aaa', fontSize: 12, fontWeight: '700', letterSpacing: 0.5, marginBottom: 6, textTransform: 'uppercase' },
+  settingsRow:    { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#2c2c2e' },
+  settingsRowLabel: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  settingsRowSub: { color: '#666', fontSize: 12, marginTop: 2 },
+  copiesBtn:      { width: 40, height: 36, borderRadius: 8, backgroundColor: '#2c2c2e', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#3a3a3c' },
+  copiesBtnActive:{ backgroundColor: '#1a3a1a', borderColor: '#30d158' },
+  copiesBtnText:  { color: '#888', fontSize: 15, fontWeight: '700' },
+  copiesBtnTextActive: { color: '#30d158' },
   bridgeDotSmall: { width: 8, height: 8, borderRadius: 4 },
 
   body:           { flex: 1 },

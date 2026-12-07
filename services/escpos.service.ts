@@ -65,6 +65,12 @@ class EscPosBuilder {
   }
 }
 
+export function uint8ToBase64(bytes: Uint8Array): string {
+  let bin = '';
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin);
+}
+
 export function openCashDrawer(): string {
   const b = new EscPosBuilder();
   b.reset(); b.kickDrawer();
