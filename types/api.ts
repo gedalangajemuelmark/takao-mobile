@@ -177,6 +177,7 @@ export interface SystemConfig {
   ivaRate: number | null; ivaLabel: string | null; currencyCode: string | null;
   receiptFooter: string | null; rgpdText: string | null; logoData: string | null;
   defaultLanguage: string | null; defaultCountryCode: string | null;
+  kitchenMode?: string | null; kdsAlertMinutes?: number | null; kdsArchiveMinutes?: number | null;
 }
 
 export interface TelegramStatus {

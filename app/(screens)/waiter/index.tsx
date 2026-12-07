@@ -10,6 +10,7 @@ import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../../store/auth.store';
 import { logout } from '../../../services/auth.service';
 import { getTables, getFloorElements, getSessionOrders, markItemServed } from '../../../services/waiter.service';
+import { getPublicConfig } from '../../../services/settings.service';
 import { getActiveSessions, activateSession, closeSession, getSessionCode } from '../../../services/session.service';
 import { getCategories, getMenuItems } from '../../../services/menu.service';
 import { getCart, addToCart, updateCartItem, removeCartItem, sendToKitchen } from '../../../services/cart.service';
@@ -79,6 +80,8 @@ export default function WaiterScreen() {
   const [menuSearch, setMenuSearch]   = useState('');
   const [variationItem, setVariationItem] = useState<MenuItem | null>(null);
 
+  const [kitchenMode, setKitchenMode]     = useState('KDS');
+
   // Actions tab
   const [activating, setActivating]     = useState(false);
   const [activatedPin, setActivatedPin] = useState<string | null>(null);
@@ -87,6 +90,7 @@ export default function WaiterScreen() {
 
   // ── Load floor ─────────────────────────────────────────────────────────────
   useEffect(() => {
+    getPublicConfig().then((c) => setKitchenMode(c.kitchenMode ?? 'KDS')).catch(() => {});
     Promise.all([
       getTables().then((d) => setTables(d.filter((t) => t.active))),
       getFloorElements().then(setElements),
@@ -474,7 +478,7 @@ export default function WaiterScreen() {
                       </Text>
                     )}
                   </View>
-                  {order.status === 'READY' && (
+                  {(order.status === 'READY' || kitchenMode === 'PRINT_ONLY') && (
                     <TouchableOpacity style={s.serveBtn}
                       onPress={() => handleServeItem(order.id, item.id)}>
                       <Text style={s.serveBtnText}>Servido</Text>
