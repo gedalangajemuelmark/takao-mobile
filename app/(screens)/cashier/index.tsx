@@ -927,7 +927,7 @@ export default function CashierScreen() {
                         disabled={!canAddItems}
                         activeOpacity={0.7}
                       >
-                        <Text style={s.itemName} numberOfLines={2}>{item.name}</Text>
+                        <Text style={s.itemName} numberOfLines={3}>{item.name}</Text>
                         <Text style={s.itemPrice}>
                           {item.hasVariations
                             ? `desde ₱${(item.variations[0]?.price ?? item.price).toFixed(2)}`
@@ -1687,7 +1687,7 @@ const s = StyleSheet.create({
   searchClear:    { paddingLeft: 10 },
   itemGrid:       { paddingHorizontal: 14, paddingBottom: 20, gap: 10 },
   itemCard:       { backgroundColor: '#1c1c1e', borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: '#2c2c2e' },
-  itemCardBtn:    { padding: 12, minHeight: 72 },
+  itemCardBtn:    { padding: 12 },
   itemName:       { color: '#fff', fontSize: 13, fontWeight: '600', marginBottom: 4 },
   itemPrice:      { color: '#888', fontSize: 12 },
   itemBadge:      { position: 'absolute', top: 8, right: 8, backgroundColor: '#e8b04b', borderRadius: 10, minWidth: 20, minHeight: 20, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 4, paddingVertical: 2 },
