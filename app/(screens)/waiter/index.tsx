@@ -2,8 +2,10 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ActivityIndicator,
   ScrollView, FlatList, Animated, TextInput, Modal,
-  useWindowDimensions,
+  useWindowDimensions, LayoutAnimation, Platform, UIManager,
 } from 'react-native';
+
+if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
@@ -165,6 +167,8 @@ export default function WaiterScreen() {
     if (!isTablet) {
       slideAnim.setValue(PANEL_H);
       Animated.timing(slideAnim, { toValue: 0, duration: 280, useNativeDriver: true }).start();
+    } else {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     }
     setSelectedTable(table);
     setPanelTab('cart');
@@ -189,6 +193,7 @@ export default function WaiterScreen() {
         setPanelOpen(false); setSelectedTable(null);
       });
     } else {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setPanelOpen(false); setSelectedTable(null);
     }
     setCart(null); setOrders([]);
@@ -714,18 +719,16 @@ export default function WaiterScreen() {
     return (
       <SafeAreaView style={s.container}>
         <View style={{ flex: 1, flexDirection: 'row' }}>
-          <View style={[s.leftPane, { flex: 0.58 }]}>
+          <View style={[s.leftPane, { flex: panelOpen ? 0.58 : 1 }]}>
             {header}
             {callStrip}
             {floorCanvas}
           </View>
-          <View style={[s.rightPane, { flex: 0.42 }]}>
-            {panelOpen ? panelContent : (
-              <View style={s.panelIdle}>
-                <Text style={s.panelIdleText}>Toca una mesa para abrirla</Text>
-              </View>
-            )}
-          </View>
+          {panelOpen && (
+            <View style={[s.rightPane, { flex: 0.42 }]}>
+              {panelContent}
+            </View>
+          )}
         </View>
         {variationModal}
       </SafeAreaView>

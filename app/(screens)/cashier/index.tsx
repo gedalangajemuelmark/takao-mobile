@@ -2,8 +2,10 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ActivityIndicator,
   ScrollView, Animated, TextInput, KeyboardAvoidingView, Platform,
-  useWindowDimensions, Modal, FlatList, Alert, Switch,
+  useWindowDimensions, Modal, FlatList, Alert, Switch, LayoutAnimation, UIManager,
 } from 'react-native';
+
+if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../../store/auth.store';
@@ -273,6 +275,7 @@ export default function CashierScreen() {
     clearCart();
     resetPayFlow();
     setTicketStep('building');
+    if (isSide) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setViewMode('pos');
 
     if (!isSide) openSheet();
@@ -286,6 +289,7 @@ export default function CashierScreen() {
     clearCart();
     resetPayFlow();
     setTicketStep('payment');
+    if (isSide) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setViewMode('pos');
     if (!isSide) openSheet();
   }
@@ -300,6 +304,7 @@ export default function CashierScreen() {
     clearCart();
     resetPayFlow();
     setTicketStep('building');
+    if (isSide) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setViewMode('floor');
     setShowActionsMenu(false);
     setTransferMode(false);
@@ -525,6 +530,7 @@ export default function CashierScreen() {
     clearCart();
     resetPayFlow();
     setTicketStep('building');
+    if (isSide) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setViewMode('pos');
     if (!isSide) openSheet();
   }
@@ -836,7 +842,7 @@ export default function CashierScreen() {
   // ── Left panel content ─────────────────────────────────────────────
 
   const leftPanel = (
-    <View style={[s.leftPane, isSide ? { flex: 0.58 } : { flex: 1 }]}>
+    <View style={[s.leftPane, { flex: isSide && viewMode === 'pos' ? 0.58 : 1 }]}>
       {viewMode === 'floor' ? (
         <>
           {/* Main tabs */}
@@ -1465,7 +1471,7 @@ export default function CashierScreen() {
       {/* Body */}
       <View style={[s.body, { flexDirection: isSide ? 'row' : 'column' }]}>
         {leftPanel}
-        {isSide && rightPanel}
+        {isSide && viewMode === 'pos' && rightPanel}
       </View>
 
       {/* Phone bottom sheet */}
