@@ -169,6 +169,7 @@ export default function LoginScreen() {
         >
           <Text style={styles.adminLinkText}>Acceso Admin</Text>
         </TouchableOpacity>
+        <VersionLabel />
       </SafeAreaView>
     );
   }
