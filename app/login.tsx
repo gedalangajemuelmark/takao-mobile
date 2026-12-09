@@ -12,6 +12,7 @@ import {
   Platform,
   Image,
 } from 'react-native';
+import * as Updates from 'expo-updates';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { login, staffLogin, getStaffProfiles, StaffProfile } from '../services/auth.service';
@@ -281,8 +282,15 @@ export default function LoginScreen() {
           </TouchableOpacity>
         </View>
       </SafeAreaView>
+      <VersionLabel />
     </KeyboardAvoidingView>
   );
+}
+
+function VersionLabel() {
+  const updateId = Updates.updateId;
+  const label = updateId ? `OTA ${updateId.slice(0, 8)}` : 'v1.0.0';
+  return <Text style={{ color: '#333', fontSize: 11, textAlign: 'center', marginTop: 8 }}>{label}</Text>;
 }
 
 const styles = StyleSheet.create({
