@@ -291,7 +291,7 @@ export default function LoginScreen() {
 function VersionLabel() {
   const updateId = Updates.updateId;
   const label = updateId ? `OTA ${updateId.slice(0, 8)}` : 'v1.0.0';
-  return <Text style={{ color: '#666', fontSize: 11, textAlign: 'center', paddingBottom: 16 }}>{label}</Text>;
+  return <Text style={{ color: '#aaa', fontSize: 12, textAlign: 'center', paddingVertical: 12 }}>{label}</Text>;
 }
 
 const styles = StyleSheet.create({
