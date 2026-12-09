@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as Notifications from 'expo-notifications';
+import * as Updates from 'expo-updates';
 import { useAuthStore } from '../store/auth.store';
 import { getStoredUser } from '../services/auth.service';
 
@@ -22,12 +23,24 @@ if (Platform.OS === 'android') {
   });
 }
 
+async function checkForUpdate() {
+  try {
+    if (!Updates.isEmbeddedLaunch) return;
+    const result = await Updates.checkForUpdateAsync();
+    if (result.isAvailable) {
+      await Updates.fetchUpdateAsync();
+      await Updates.reloadAsync();
+    }
+  } catch {}
+}
+
 export default function RootLayout() {
   const { user, setUser } = useAuthStore();
   const router = useRouter();
   const segments = useSegments();
 
   useEffect(() => {
+    checkForUpdate();
     getStoredUser().then((stored) => {
       if (stored) setUser(stored);
     });

@@ -8,7 +8,10 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -17,7 +20,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.takao.staff"
+      "package": "com.takao.staff",
+      "runtimeVersion": "1.0.0"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -27,8 +31,12 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "YOUR_EXPO_PROJECT_ID"
+        "projectId": "6e4aacee-a688-40ba-b5bc-6942dc9500ad"
       }
+    },
+    "owner": "jmagsaway",
+    "updates": {
+      "url": "https://u.expo.dev/6e4aacee-a688-40ba-b5bc-6942dc9500ad"
     }
   }
 }
