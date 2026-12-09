@@ -1,3 +1,4 @@
 <resources>
   <string name="app_name">TAKAO</string>
+  <string name="expo_runtime_version" translatable="false">1.0.0</string>
 </resources>
