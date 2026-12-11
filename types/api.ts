@@ -71,6 +71,16 @@ export interface Category {
   displayOrder: number;
   active: boolean;
   parentId: number | null;
+  stationId?: number | null;
+}
+
+export interface PrinterConfig {
+  id: number;
+  name: string;
+  ipAddress: string;
+  port: number;
+  enabled: boolean;
+  stationId: number | null;
 }
 
 export interface MenuItemVariation {
@@ -99,6 +109,7 @@ export interface CartItem {
   quantity: number;
   variationId?: number | null;
   variationName?: string | null;
+  categoryId?: number | null;
   categoryName?: string | null;
   notes?: string | null;
   modifications?: string | null;

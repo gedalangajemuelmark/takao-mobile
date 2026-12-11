@@ -16,10 +16,14 @@ import { getPublicConfig } from '../../../services/settings.service';
 import { getActiveSessions, activateSession, closeSession, getSessionCode } from '../../../services/session.service';
 import { getCategories, getMenuItems } from '../../../services/menu.service';
 import { getCart, addToCart, updateCartItem, removeCartItem, sendToKitchen } from '../../../services/cart.service';
+import {
+  getWaiterBridgeUrl, setWaiterBridgeUrl,
+  fetchAndCachePrinters, getCachedPrinters, printKitchenTickets,
+} from '../../../services/waiter-print.service';
 import { useStompSubscription } from '../../../hooks/useStompSubscription';
 import {
   Category, CartState, FloorElement, MenuItem, MenuItemVariation,
-  Order, RestaurantTable, TableSession,
+  Order, RestaurantTable, TableSession, PrinterConfig,
 } from '../../../types/api';
 
 type PanelTab = 'cart' | 'orders' | 'menu' | 'actions';
@@ -84,6 +88,12 @@ export default function WaiterScreen() {
 
   const [kitchenMode, setKitchenMode]     = useState('KDS');
 
+  // Bridge printing
+  const [bridgeUrl,       setBridgeUrl]       = useState('');
+  const [bridgeUrlInput,  setBridgeUrlInput]  = useState('');
+  const [printerConfigs,  setPrinterConfigs]  = useState<PrinterConfig[]>([]);
+  const [showBridgeModal, setShowBridgeModal] = useState(false);
+
   // Actions tab
   const [activating, setActivating]     = useState(false);
   const [activatedPin, setActivatedPin] = useState<string | null>(null);
@@ -98,6 +108,11 @@ export default function WaiterScreen() {
       getFloorElements().then(setElements),
       getActiveSessions().then(setActiveSessions),
     ]).finally(() => setLoadingFloor(false));
+
+    // Load bridge settings
+    getWaiterBridgeUrl().then(url => { setBridgeUrl(url); setBridgeUrlInput(url); });
+    getCachedPrinters().then(setPrinterConfigs);
+    fetchAndCachePrinters().then(setPrinterConfigs).catch(() => {});
   }, []);
 
   // ── WebSocket ──────────────────────────────────────────────────────────────
@@ -251,7 +266,21 @@ export default function WaiterScreen() {
     if (!selectedSession || sending) return;
     setSending(true);
     try {
+      const itemsToPrint = cart?.items ?? [];
       await sendToKitchen(selectedSession.id);
+
+      // Fire kitchen ticket printing via bridge when in PRINT_ONLY mode
+      if (kitchenMode === 'PRINT_ONLY' && bridgeUrl && selectedTable && itemsToPrint.length) {
+        printKitchenTickets(
+          selectedTable.label,
+          selectedSession.id,
+          itemsToPrint,
+          categories,
+          printerConfigs,
+          bridgeUrl,
+        ).catch(() => {});
+      }
+
       const sessId = selectedSession.id;
       setKitchenSent(true);
       setCart({ sessionId: sessId, items: [], total: 0 });
@@ -676,6 +705,46 @@ export default function WaiterScreen() {
     </View>
   );
 
+  const bridgeModal = (
+    <Modal visible={showBridgeModal} transparent animationType="fade" onRequestClose={() => setShowBridgeModal(false)}>
+      <TouchableOpacity style={s.modalOverlay} activeOpacity={1} onPress={() => setShowBridgeModal(false)}>
+        <TouchableOpacity activeOpacity={1} style={s.modalBox} onPress={() => {}}>
+          <Text style={s.modalTitle}>Impresión via Bridge</Text>
+          <Text style={[s.modalSub, { marginBottom: 12 }]}>
+            URL del tablet donde corre el bridge (ej. http://192.168.1.x:9090)
+          </Text>
+          <TextInput
+            style={s.bridgeInput}
+            value={bridgeUrlInput}
+            onChangeText={setBridgeUrlInput}
+            placeholder="http://192.168.1.x:9090"
+            placeholderTextColor="#555"
+            autoCapitalize="none"
+            keyboardType="url"
+          />
+          {printerConfigs.length > 0 && (
+            <Text style={[s.modalSub, { marginTop: 10 }]}>
+              {printerConfigs.filter(p => p.enabled && p.stationId != null).length} impresora(s) de cocina configuradas
+            </Text>
+          )}
+          <TouchableOpacity
+            style={s.sendBtn}
+            onPress={async () => {
+              const url = bridgeUrlInput.trim();
+              setBridgeUrl(url);
+              await setWaiterBridgeUrl(url);
+              setShowBridgeModal(false);
+            }}>
+            <Text style={s.sendBtnText}>Guardar</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={s.modalCancel} onPress={() => setShowBridgeModal(false)}>
+            <Text style={s.modalCancelText}>Cancelar</Text>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </TouchableOpacity>
+    </Modal>
+  );
+
   const variationModal = variationItem ? (
     <Modal transparent animationType="fade" visible>
       <View style={s.modalOverlay}>
@@ -709,6 +778,9 @@ export default function WaiterScreen() {
         {calls.length > 0 && (
           <View style={s.callBadge}><Text style={s.callBadgeText}>🔔 {calls.length}</Text></View>
         )}
+        <TouchableOpacity onPress={() => { setBridgeUrlInput(bridgeUrl); setShowBridgeModal(true); }}>
+          <View style={[s.bridgeDot, { backgroundColor: bridgeUrl ? '#30d158' : '#3a3a3c' }]} />
+        </TouchableOpacity>
         <TouchableOpacity onPress={handleLogout}><Text style={s.logout}>Salir</Text></TouchableOpacity>
       </View>
     </View>
@@ -731,6 +803,7 @@ export default function WaiterScreen() {
           )}
         </View>
         {variationModal}
+        {bridgeModal}
       </SafeAreaView>
     );
   }
@@ -748,6 +821,7 @@ export default function WaiterScreen() {
         </Animated.View>
       )}
       {variationModal}
+      {bridgeModal}
     </SafeAreaView>
   );
 }
@@ -767,6 +841,8 @@ const s = StyleSheet.create({
   logout: { color: '#555', fontSize: 13 },
   callBadge: { backgroundColor: '#ff9500', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
   callBadgeText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  bridgeDot: { width: 10, height: 10, borderRadius: 5 },
+  bridgeInput: { width: '100%', backgroundColor: '#2c2c2e', color: '#fff', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, fontSize: 14, marginBottom: 4 },
 
   // Call strip
   callStrip: {

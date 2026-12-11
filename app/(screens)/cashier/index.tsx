@@ -117,6 +117,7 @@ export default function CashierScreen() {
 
   // ── Cart ───────────────────────────────────────────────────────────
   const [cart,          setCart]          = useState<CartLine[]>([]);
+  const [cartDrafts,    setCartDrafts]    = useState<Record<string, CartLine[]>>({});
   const [expandedItem,  setExpandedItem]  = useState<number | null>(null);
   const [sending,       setSending]       = useState(false);
   const [sendError,     setSendError]     = useState('');
@@ -264,6 +265,12 @@ export default function CashierScreen() {
     const sess = sessionForTable(table);
     const bill = sess ? billForSession(sess.id) : undefined;
 
+    // Save unsent cart for the current table before switching
+    if (selectedTable && cart.length > 0 && !isTakeaway) {
+      const key = `table-${selectedTable.id}`;
+      setCartDrafts(prev => ({ ...prev, [key]: cart }));
+    }
+
     setSelectedTable(table);
     setSelectedSession(sess ?? null);
     setSelectedBill(bill ?? null);
@@ -272,12 +279,19 @@ export default function CashierScreen() {
     setShowCloseConfirm(false);
     setShowActionsMenu(false);
     setTransferMode(false);
-    clearCart();
     resetPayFlow();
     setTicketStep('building');
+
+    // Restore saved draft for this table
+    const draft = cartDrafts[`table-${table.id}`] ?? [];
+    setCart(draft);
+    setExpandedItem(null);
+    setSendError('');
+    setSendOk(false);
+    setSending(false);
+
     if (isSide) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setViewMode('pos');
-
     if (!isSide) openSheet();
   }
 
@@ -294,7 +308,15 @@ export default function CashierScreen() {
     if (!isSide) openSheet();
   }
 
-  function clearSelection() {
+  function clearSelection(discardDraft = false) {
+    if (!discardDraft && selectedTable && cart.length > 0 && !isTakeaway) {
+      // Auto-save unsent cart as draft so it's restored when coming back
+      const key = `table-${selectedTable.id}`;
+      setCartDrafts(prev => ({ ...prev, [key]: cart }));
+    } else if (discardDraft && selectedTable) {
+      const key = `table-${selectedTable.id}`;
+      setCartDrafts(prev => { const n = { ...prev }; delete n[key]; return n; });
+    }
     setSelectedTable(null);
     setSelectedSession(null);
     setSelectedBill(null);
@@ -353,7 +375,7 @@ export default function CashierScreen() {
     try {
       await closeSession(selectedSession.id);
       setActiveSessions((prev) => prev.filter((s) => s.id !== selectedSession.id));
-      clearSelection();
+      clearSelection(true); // discard draft — session is gone
       refreshBills();
     } catch {}
     setClosingTable(false);
@@ -501,6 +523,9 @@ export default function CashierScreen() {
         )
       );
       await sendToKitchen(selectedSession.id);
+      if (selectedTable) {
+        setCartDrafts(prev => { const n = { ...prev }; delete n[`table-${selectedTable.id}`]; return n; });
+      }
       clearCart();
       setSendOk(true);
       refreshBills();
@@ -779,6 +804,7 @@ export default function CashierScreen() {
         const sess = sessionForTable(t);
         const bill = sess ? billForSession(sess.id) : undefined;
         const isSel = selectedTable?.id === t.id;
+        const draftCount = cartDrafts[`table-${t.id}`]?.length ?? 0;
         const { bg, border } = tableColors(!!bill, !!sess, isSel);
         return (
           <TouchableOpacity
@@ -792,6 +818,9 @@ export default function CashierScreen() {
             <Text style={[s.floorTableLabel, { color: bill ? '#50c878' : sess ? '#5aacff' : '#90a0c0' }]}
               numberOfLines={1}>{t.label}</Text>
             {!!bill && <Text style={s.floorBillDot}>₱</Text>}
+            {draftCount > 0 && !isSel && (
+              <View style={s.draftBadge}><Text style={s.draftBadgeText}>{draftCount}</Text></View>
+            )}
           </TouchableOpacity>
         );
       })}
@@ -1025,7 +1054,7 @@ export default function CashierScreen() {
             )}
 
             <TouchableOpacity
-              onPress={clearSelection}
+              onPress={() => clearSelection()}
               hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
             >
               <Text style={s.panelClose}>✕</Text>
@@ -1434,7 +1463,7 @@ export default function CashierScreen() {
 
         <View style={{ flex: 1, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
           {viewMode === 'pos' && (
-            <TouchableOpacity onPress={clearSelection}>
+            <TouchableOpacity onPress={() => clearSelection()}>
               <Text style={s.headerFloorLink}>← Plano</Text>
             </TouchableOpacity>
           )}
@@ -1476,7 +1505,7 @@ export default function CashierScreen() {
 
       {/* Phone bottom sheet */}
       {!isSide && panelOpen && (
-        <TouchableOpacity style={s.backdrop} activeOpacity={1} onPress={clearSelection} />
+        <TouchableOpacity style={s.backdrop} activeOpacity={1} onPress={() => clearSelection()} />
       )}
       {!isSide && panelOpen && (
         <Animated.View style={[s.panel, { height: PANEL_H, transform: [{ translateY: slideAnim }] }]}>
@@ -1671,6 +1700,8 @@ const s = StyleSheet.create({
   floorTable:      { position: 'absolute', borderWidth: 2, justifyContent: 'center', alignItems: 'center', gap: 2 },
   floorTableLabel: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
   floorBillDot:    { color: '#50c878', fontSize: 9, fontWeight: '800' },
+  draftBadge:      { position: 'absolute', top: -5, right: -5, backgroundColor: '#e8b04b', borderRadius: 8, minWidth: 16, height: 16, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 3 },
+  draftBadgeText:  { color: '#111', fontSize: 9, fontWeight: '800' },
   legend:          { flexDirection: 'row', gap: 16, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: '#111', borderTopWidth: 1, borderTopColor: '#2c2c2e' },
   legendItem:      { flexDirection: 'row', alignItems: 'center', gap: 5 },
   legendDot:       { width: 8, height: 8, borderRadius: 4 },
